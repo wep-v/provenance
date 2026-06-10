@@ -6,7 +6,7 @@
   --paper-deep: #ece4d1;
   --ink: #1d1a13;
   --ink-soft: #5e5747;
-  --ink-faint: #8c8472;
+  --ink-faint: #74695a; /* ≥4.5:1 on --paper for small text */
   --line: #d6cbb2;
   --line-strong: #b5a988;
   --human: #b03f1c;

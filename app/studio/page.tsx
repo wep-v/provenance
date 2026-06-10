@@ -298,6 +298,7 @@ export default function StudioPage() {
       <SiteHeader active="studio" />
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">
+        <h1 className="sr-only">Provenance Studio</h1>
         <div className="grid gap-10 lg:grid-cols-[1fr_360px]">
           {/* ------------------------------------------------ the sheet */}
           <section>
@@ -316,6 +317,7 @@ export default function StudioPage() {
               <select
                 value={kind}
                 onChange={(e) => setKind(e.target.value)}
+                aria-label="Kind of work"
                 className="border border-line-strong bg-paper-raised px-2 py-1 font-mono text-xs outline-none focus:border-human"
               >
                 {WORK_KINDS.map((k) => (

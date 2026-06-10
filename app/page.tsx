@@ -37,7 +37,7 @@ export default function Home() {
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader />
-
+      <main>
       {/* ------------------------------------------------------- hero */}
       <section className="border-b border-line-strong">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-6 py-16 sm:py-24 lg:grid-cols-[1.2fr_1fr]">
@@ -293,7 +293,7 @@ export default function Home() {
           </Link>
         </div>
       </section>
-
+      </main>
       <SiteFooter />
     </div>
   );

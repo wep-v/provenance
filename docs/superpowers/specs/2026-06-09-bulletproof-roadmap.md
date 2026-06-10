@@ -92,3 +92,7 @@ time → 50/50 + grade penalty (done). Remaining attacks, prioritized:
   Studio and sealed into the certificate's ambient record. Session-scoping
   honesty confirmed: pre-session AI copies are correctly excluded from the
   work's delta. Companion README added.
+- 00:2x — iteration 5: accessibility audit (axe) across all four pages. Fixed:
+  unnamed kind <select> (critical), --ink-faint contrast raised to >=4.5:1
+  (web + companion panel), <main> landmark + sr-only h1 where missing.
+  Re-audit: 0 violations on /, /studio, /verify, /format. 60 tests green.
