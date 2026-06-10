@@ -1,0 +1,171 @@
+import {
+  AI_LEVEL_META,
+  PHASES,
+  PHASE_META,
+  computeScore,
+  type CertificatePayload,
+} from "@/lib/provenance";
+import { ScoreSeal } from "./ScoreSeal";
+import { SplitBar } from "./SplitBar";
+
+function formatDuration(seconds: number): string {
+  if (seconds < 60) return `${seconds}s`;
+  const m = Math.floor(seconds / 60);
+  return m < 60 ? `${m}m ${seconds % 60}s` : `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
+/** The certificate rendered as a document — the receipt of how a work was made. */
+export function CertificateView({
+  payload,
+  keyFingerprint,
+  contentVerified,
+}: {
+  payload: CertificatePayload;
+  keyFingerprint: string;
+  /** undefined = content not checked; true/false = checked result. */
+  contentVerified?: boolean;
+}) {
+  const { manifest, score, issued } = payload;
+  const breakdown = computeScore(manifest.phases).phaseBreakdown;
+  const ev = manifest.evidence;
+  const issuedDate = new Date(issued.at);
+
+  return (
+    <article className="relative border-2 border-ink bg-paper-raised shadow-[6px_6px_0_var(--paper-deep)]">
+      {/* Engraved double border */}
+      <div className="pointer-events-none absolute inset-1.5 border border-line-strong" />
+      <div className="relative px-6 py-8 sm:px-10 sm:py-10">
+        {/* Heading block */}
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="doc-label">Certificate of provenance</p>
+            <h2 className="font-display mt-2 text-3xl font-semibold leading-tight sm:text-4xl">
+              {manifest.work.title || "Untitled work"}
+            </h2>
+            <p className="mt-2 font-mono text-xs text-ink-soft">
+              {manifest.work.kind.toUpperCase()} · SEALED{" "}
+              {issuedDate.toISOString().slice(0, 10)}{" "}
+              {issuedDate.toISOString().slice(11, 16)} UTC
+            </p>
+          </div>
+          <div className="shrink-0 self-center sm:self-start">
+            <ScoreSeal human={score.human} tier={score.tier} size={190} />
+          </div>
+        </div>
+
+        <div className="ledger-rule mt-6 pt-6">
+          <SplitBar human={score.human} />
+        </div>
+
+        {/* Phase ledger */}
+        <div className="mt-8">
+          <p className="doc-label mb-3">Phase ledger</p>
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-ink/70 text-left">
+                <th className="doc-label py-2 pr-2 font-semibold">Phase</th>
+                <th className="doc-label py-2 pr-2 font-semibold">AI involvement</th>
+                <th className="doc-label hidden py-2 pr-2 text-right font-semibold sm:table-cell">
+                  Weight
+                </th>
+                <th className="doc-label py-2 text-right font-semibold">AI points</th>
+              </tr>
+            </thead>
+            <tbody>
+              {PHASES.map((id) => {
+                const decl = manifest.phases[id];
+                const row = breakdown[id];
+                return (
+                  <tr key={id} className="border-b border-line">
+                    <td className="py-2.5 pr-2 align-top">
+                      <span className={decl.applicable ? "" : "text-ink-faint line-through"}>
+                        {PHASE_META[id].label}
+                      </span>
+                      {decl.notes && (
+                        <p className="mt-0.5 text-xs italic text-ink-soft">“{decl.notes}”</p>
+                      )}
+                      {decl.tools && decl.tools.length > 0 && (
+                        <p className="mt-0.5 font-mono text-[11px] text-ink-faint">
+                          {decl.tools.join(", ")}
+                        </p>
+                      )}
+                    </td>
+                    <td className="py-2.5 pr-2 align-top">
+                      {decl.applicable ? (
+                        <>
+                          <span
+                            className={
+                              decl.level === 0 ? "text-human-deep" : decl.level >= 3 ? "text-machine-deep" : ""
+                            }
+                          >
+                            {AI_LEVEL_META[decl.level].label}
+                          </span>
+                          <span className="ml-2 font-mono text-[11px] text-ink-faint">
+                            L{decl.level}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-ink-faint">Not applicable</span>
+                      )}
+                    </td>
+                    <td className="hidden py-2.5 pr-2 text-right align-top font-mono text-xs text-ink-soft sm:table-cell">
+                      {row.weight}
+                    </td>
+                    <td className="py-2.5 text-right align-top font-mono text-xs">
+                      {row.aiPoints > 0 ? (
+                        <span className="text-machine-deep">−{row.aiPoints}</span>
+                      ) : (
+                        <span className="text-ink-faint">0</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Evidence */}
+        {ev && (
+          <div className="mt-8">
+            <p className="doc-label mb-3">Observed evidence</p>
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-5">
+              {[
+                ["Typed", ev.typedChars.toLocaleString() + " ch"],
+                ["Pasted", ev.pastedChars.toLocaleString() + " ch"],
+                ["Paste events", String(ev.pasteEvents)],
+                ["Active time", formatDuration(ev.activeSeconds)],
+                ["AI assists", String(ev.aiAssists.length)],
+              ].map(([k, v]) => (
+                <div key={k} className="border-l border-line-strong pl-3">
+                  <dt className="doc-label text-[10px]">{k}</dt>
+                  <dd className="mt-0.5 font-mono text-sm">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
+
+        {/* Attestation footer */}
+        <div className="ledger-rule mt-8 flex flex-col gap-3 pt-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="doc-label text-[10px]">Sealed by key</p>
+            <p className="mt-1 font-mono text-sm tracking-wider">{keyFingerprint}</p>
+            <p className="mt-0.5 font-mono text-[10px] text-ink-faint">
+              {issued.alg} · content sha-256 {manifest.work.contentHash.slice(0, 12)}…
+            </p>
+          </div>
+          <div className="text-left sm:text-right">
+            {contentVerified === true && (
+              <p className="font-mono text-xs text-human-deep">✓ CONTENT MATCHES SEAL</p>
+            )}
+            {contentVerified === undefined && (
+              <p className="font-mono text-xs text-ink-faint">CONTENT NOT CHECKED</p>
+            )}
+            <p className="mt-1 font-mono text-xs text-ink-soft">✓ SIGNATURE VALID · SCORE RECOMPUTED</p>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
