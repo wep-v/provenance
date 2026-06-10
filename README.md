@@ -42,6 +42,25 @@ In the Studio, time spent away from the tab is unobserved. In the Companion,
 quitting the app mid-session comes back as recorded unobserved time on relaunch
 (the session ledger persists on disk).
 
+## The defense stack
+
+Each known evasion leaves a visible mark instead of a clean stamp:
+
+| Evasion | Counter |
+|---|---|
+| Close the tracker, use AI, stamp later | Gaps recorded; unobserved time scored 50/50; grade drops |
+| Retype AI output by hand | Keystroke cadence analysis — steady, pause-free, correction-free rhythm is flagged as transcription-like, in the Studio and on the certificate |
+| Use AI outside the Studio's sight | Companion orchestration: ambient AI time and AI-site copies are merged into the certificate; conversely, companion-vouched time keeps Grade A when you leave the tab |
+| Stamp someone else's finished work | `contentChars` is sealed; verifiers see what share of the artifact was witnessed arriving and warn under 50% |
+| Hide AI parts inside a blended work | Multi-part verification: one seal per slide/part, roll-up weighted by size, grade set by the weakest part |
+| Inflate the score, ratio, or grade | Verifiers recompute everything from the sealed manifest; any mismatch rejects |
+| "Trust this site" | The full format is specified at `/format` — anyone can build an independent verifier |
+
+What no self-attestation system can stop: a second device (read AI output on a
+phone, compose from it). Cadence analysis makes verbatim retyping visible, but a
+paraphrasing human with an off-screen source is indistinguishable from a thinking
+human — by design, we say so rather than pretend otherwise.
+
 A score travels alone (the badge: `/api/badge?c=<token>`) or with the full ledger of
 who did what (the certificate) — the creator chooses how much detail to share.
 

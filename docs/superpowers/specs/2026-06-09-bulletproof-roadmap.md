@@ -54,3 +54,12 @@ time → 50/50 + grade penalty (done). Remaining attacks, prioritized:
   (one per slide/part); roll-up weighted by part size, grade set by the weakest
   part, invalid parts force Grade C. E2E: human slide + AI slide → 73% human,
   Grade A, 2/2 valid, plausibility warning on the unwitnessed part.
+- 22:5x — #5 (spec) DONE: /format page publishes the complete PRV1 spec
+  (token structure, payload schema, mandatory score recomputation, verification
+  procedure, trust model) so third parties can verify independently. Footer links it.
+- DECISION — hash-chained heartbeat log REJECTED: the chain has no secret, so the
+  keyholder (the only realistic attacker for their own session file) can recompute
+  it trivially. It would only defend against third-party file edits, which the
+  signature already covers at seal time. Honest no.
+- README gains "The defense stack" table mapping each evasion to its counter,
+  plus the stated limit (second-device paraphrasing is undetectable by design).
