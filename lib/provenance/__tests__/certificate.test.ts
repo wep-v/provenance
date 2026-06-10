@@ -26,6 +26,11 @@ async function makeManifest(content: string): Promise<Manifest> {
       pasteEvents: 0,
       activeSeconds: 640,
       aiAssists: [],
+      coverage: {
+        startedAt: "2026-06-09T11:48:00.000Z",
+        observedSeconds: 720,
+        unobservedSeconds: 0,
+      },
     },
   };
 }
@@ -56,8 +61,31 @@ describe("certificate round-trip", () => {
     if (result.ok) {
       expect(result.payload.score.human).toBe(100);
       expect(result.payload.score.tier).toBe("handmade");
+      expect(result.payload.score.grade).toBe("A");
       expect(result.keyFingerprint).toMatch(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/);
     }
+  });
+
+  it("rejects a forged grade or coverage ratio", async () => {
+    const manifest = await makeManifest("x");
+    manifest.evidence!.coverage = {
+      startedAt: "t",
+      observedSeconds: 100,
+      unobservedSeconds: 900, // grade C territory
+    };
+    const keys = await createSigningKeypair();
+    const token = await issueCertificate(manifest, keys);
+    const { payload } = decodeToken(token)!;
+    expect(payload.score.grade).toBe("C");
+
+    const forged = structuredClone(payload);
+    forged.score.grade = "A";
+    forged.score.coverageRatio = 1;
+    forged.score.human = forged.score.declaredHuman;
+    const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64url");
+    const forgedToken = `PRV1.${b64(canonicalize(forged))}.${token.split(".")[2]}`;
+    const result = await verifyCertificate(forgedToken);
+    expect(result.ok).toBe(false);
   });
 
   it("verifies without content (signature-only) when content not supplied", async () => {

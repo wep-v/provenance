@@ -11,7 +11,11 @@ export async function GET(request: Request) {
   const result = await verifyCertificate(token);
 
   const svg = result.ok
-    ? validBadge(result.payload.score.human, result.payload.score.tier)
+    ? validBadge(
+        result.payload.score.human,
+        result.payload.score.tier,
+        result.payload.score.grade,
+      )
     : invalidBadge();
 
   return new Response(svg, {
@@ -30,20 +34,20 @@ const STYLE = {
   machine: "#36506b",
 };
 
-function validBadge(human: number, tierId: string): string {
+function validBadge(human: number, tierId: string, grade: string): string {
   const tier = TIERS.find((t) => t.id === tierId)?.label ?? tierId;
   const w = 250;
   const barX = 12;
   const barW = w - 24;
   const humanW = Math.round((human / 100) * barW);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="56" role="img" aria-label="Provenance: ${human}% human, ${tier}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="56" role="img" aria-label="Provenance: ${human}% human, ${tier}, attestation grade ${grade}">
   <rect width="${w}" height="56" fill="${STYLE.paper}" stroke="${STYLE.ink}" stroke-width="2"/>
   <text x="${barX}" y="20" font-family="Georgia, serif" font-size="15" font-weight="600" fill="${STYLE.ink}">${human}% human</text>
-  <text x="${w - barX}" y="20" text-anchor="end" font-family="ui-monospace, monospace" font-size="9" letter-spacing="1.5" fill="${STYLE.inkSoft}">${escapeXml(tier.toUpperCase())}</text>
+  <text x="${w - barX}" y="20" text-anchor="end" font-family="ui-monospace, monospace" font-size="9" letter-spacing="1.5" fill="${STYLE.inkSoft}">${escapeXml(tier.toUpperCase())} · ${escapeXml(grade)}</text>
   <rect x="${barX}" y="29" width="${barW}" height="8" fill="${STYLE.machine}"/>
   <rect x="${barX}" y="29" width="${humanW}" height="8" fill="${STYLE.human}"/>
   <rect x="${barX}" y="29" width="${barW}" height="8" fill="none" stroke="${STYLE.ink}" stroke-width="0.8"/>
-  <text x="${barX}" y="49" font-family="ui-monospace, monospace" font-size="8" letter-spacing="1.2" fill="${STYLE.inkSoft}">PROVENANCE · SEAL VERIFIED</text>
+  <text x="${barX}" y="49" font-family="ui-monospace, monospace" font-size="8" letter-spacing="1.2" fill="${STYLE.inkSoft}">PROVENANCE · SEAL VERIFIED · GRADE ${escapeXml(grade)}</text>
 </svg>`;
 }
 

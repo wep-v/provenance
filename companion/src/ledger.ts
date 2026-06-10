@@ -12,11 +12,30 @@ export interface CopyEvent {
 export interface SessionLedger {
   startedAt: string;
   seconds: Record<AppCategory, number>;
+  /** Total seconds the companion was running this session (active or idle). */
+  observedSeconds: number;
+  /** Seconds inside the session it was closed or otherwise blind. */
+  unobservedSeconds: number;
   copies: CopyEvent[];
 }
 
 export function emptyLedger(startedAt: string): SessionLedger {
-  return { startedAt, seconds: { ai: 0, creation: 0, other: 0 }, copies: [] };
+  return {
+    startedAt,
+    seconds: { ai: 0, creation: 0, other: 0 },
+    observedSeconds: 0,
+    unobservedSeconds: 0,
+    copies: [],
+  };
+}
+
+export function addObserved(ledger: SessionLedger, seconds: number): SessionLedger {
+  return { ...ledger, observedSeconds: ledger.observedSeconds + seconds };
+}
+
+/** A tracking gap — e.g. the companion was quit and relaunched mid-session. */
+export function addUnobserved(ledger: SessionLedger, seconds: number): SessionLedger {
+  return { ...ledger, unobservedSeconds: ledger.unobservedSeconds + seconds };
 }
 
 export function addTime(
@@ -43,6 +62,8 @@ export interface LedgerSummary {
   aiCopiedChars: number;
   humanCopiedChars: number;
   aiCopyEvents: number;
+  observedSeconds: number;
+  unobservedSeconds: number;
 }
 
 export function summarize(ledger: SessionLedger): LedgerSummary {
@@ -59,5 +80,7 @@ export function summarize(ledger: SessionLedger): LedgerSummary {
       .filter((c) => c.source !== "ai")
       .reduce((n, c) => n + c.chars, 0),
     aiCopyEvents: aiCopies.length,
+    observedSeconds: ledger.observedSeconds,
+    unobservedSeconds: ledger.unobservedSeconds,
   };
 }

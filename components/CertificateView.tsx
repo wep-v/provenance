@@ -1,5 +1,6 @@
 import {
   AI_LEVEL_META,
+  GRADE_META,
   PHASES,
   PHASE_META,
   computeScore,
@@ -47,6 +48,17 @@ export function CertificateView({
               {issuedDate.toISOString().slice(0, 10)}{" "}
               {issuedDate.toISOString().slice(11, 16)} UTC
             </p>
+            <p
+              className={`mt-3 inline-block border-2 px-2.5 py-1 font-mono text-xs font-semibold ${
+                score.grade === "A"
+                  ? "border-human-deep text-human-deep"
+                  : score.grade === "B"
+                    ? "border-seal-gold text-seal-gold"
+                    : "border-machine-deep text-machine-deep"
+              }`}
+            >
+              {GRADE_META[score.grade].label.toUpperCase()} · {GRADE_META[score.grade].description}
+            </p>
           </div>
           <div className="shrink-0 self-center sm:self-start">
             <ScoreSeal human={score.human} tier={score.tier} size={190} />
@@ -55,6 +67,10 @@ export function CertificateView({
 
         <div className="ledger-rule mt-6 pt-6">
           <SplitBar human={score.human} />
+          <p className="mt-3 font-mono text-[11px] text-ink-soft">
+            DECLARED {score.declaredHuman}% HUMAN · {Math.round(score.coverageRatio * 100)}% OF
+            SESSION OBSERVED · UNOBSERVED TIME SCORED 50/50 → SEALED {score.human}%
+          </p>
         </div>
 
         {/* Phase ledger */}
@@ -136,6 +152,12 @@ export function CertificateView({
                 ["Paste events", String(ev.pasteEvents)],
                 ["Active time", formatDuration(ev.activeSeconds)],
                 ["AI assists", String(ev.aiAssists.length)],
+                ...(ev.coverage
+                  ? ([
+                      ["Observed", formatDuration(Math.round(ev.coverage.observedSeconds))],
+                      ["Unobserved", formatDuration(Math.round(ev.coverage.unobservedSeconds))],
+                    ] as [string, string][])
+                  : []),
               ].map(([k, v]) => (
                 <div key={k} className="border-l border-line-strong pl-3">
                   <dt className="doc-label text-[10px]">{k}</dt>

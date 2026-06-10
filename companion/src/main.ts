@@ -9,11 +9,12 @@ import {
   Tray,
 } from "electron";
 import { exec } from "node:child_process";
+import { createServer } from "node:http";
 import { promisify } from "node:util";
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
-  computeScore,
+  computeSealedScore,
   createSigningKeypair,
   exportPrivateKey,
   hashContent,
@@ -23,8 +24,16 @@ import {
   type PhaseDeclarations,
   type SigningKeypair,
 } from "../../lib/provenance";
-import { categorize } from "./registry";
-import { addCopy, addTime, emptyLedger, summarize, type SessionLedger } from "./ledger";
+import { categorize, isBrowser, type AppCategory } from "./registry";
+import {
+  addCopy,
+  addObserved,
+  addTime,
+  addUnobserved,
+  emptyLedger,
+  summarize,
+  type SessionLedger,
+} from "./ledger";
 import { inferPhases, toEvidence } from "./inference";
 
 const execAsync = promisify(exec);
@@ -32,6 +41,9 @@ const execAsync = promisify(exec);
 const APP_POLL_MS = 2000;
 const CLIP_POLL_MS = 1500;
 const IDLE_CUTOFF_S = 10;
+/** Gaps longer than this between heartbeats count as unobserved time. */
+const GAP_GRACE_S = 15;
+const INGEST_PORT = 48217;
 const VERIFY_BASE = process.env.PROVENANCE_VERIFY_URL ?? "http://localhost:4100";
 
 let tray: Tray | null = null;
@@ -40,6 +52,40 @@ let ledger: SessionLedger = emptyLedger(new Date().toISOString());
 let frontApp = "";
 let lastClipboard = "";
 let suppressNextClipboard = false;
+let lastExtensionBeat = 0;
+
+/* ------------------------------------------------ session persistence
+ * The ledger survives restarts on purpose: quitting the companion mid-
+ * session doesn't erase the session — the time it was closed comes back
+ * as recorded unobserved time, scored 50/50. */
+
+function sessionFile() {
+  return join(app.getPath("userData"), "session.json");
+}
+
+function persistSession() {
+  try {
+    writeFileSync(sessionFile(), JSON.stringify({ ledger, lastHeartbeat: Date.now() }));
+  } catch {
+    // Disk hiccup: skip this beat, try again next tick.
+  }
+}
+
+function restoreSession() {
+  try {
+    const stored = JSON.parse(readFileSync(sessionFile(), "utf8")) as {
+      ledger: SessionLedger;
+      lastHeartbeat: number;
+    };
+    ledger = { ...emptyLedger(stored.ledger.startedAt), ...stored.ledger };
+    const gapSeconds = (Date.now() - stored.lastHeartbeat) / 1000;
+    if (gapSeconds > GAP_GRACE_S) {
+      ledger = addUnobserved(ledger, Math.round(gapSeconds));
+    }
+  } catch {
+    // No prior session — fresh ledger.
+  }
+}
 
 /* ------------------------------------------------ observation */
 
@@ -59,9 +105,18 @@ function startPollers() {
 
   setInterval(async () => {
     frontApp = await readFrontmostApp();
+    // Every running tick is observed time, idle or not.
+    ledger = addObserved(ledger, APP_POLL_MS / 1000);
     if (powerMonitor.getSystemIdleTime() < IDLE_CUTOFF_S) {
-      ledger = addTime(ledger, categorize(frontApp), APP_POLL_MS / 1000);
+      const browserWithExtension =
+        isBrowser(frontApp) && Date.now() - lastExtensionBeat < 6000;
+      // When the extension is reporting, it supplies browser time per-site;
+      // counting it here too would double-book the same seconds.
+      if (!browserWithExtension) {
+        ledger = addTime(ledger, categorize(frontApp), APP_POLL_MS / 1000);
+      }
     }
+    persistSession();
     updateTray();
     pushState();
   }, APP_POLL_MS);
@@ -81,6 +136,7 @@ function startPollers() {
       chars: text.length,
       at: new Date().toISOString(),
     });
+    persistSession();
     pushState();
   }, CLIP_POLL_MS);
 }
@@ -90,8 +146,16 @@ function startPollers() {
 function currentState() {
   const summary = summarize(ledger);
   const phases = inferPhases(summary);
-  const score = computeScore(phases);
-  return { ledger, summary, phases, score, frontApp, verifyBase: VERIFY_BASE };
+  const score = computeSealedScore(phases, toEvidence(ledger, summary));
+  return {
+    ledger,
+    summary,
+    phases,
+    score,
+    frontApp,
+    verifyBase: VERIFY_BASE,
+    extensionConnected: Date.now() - lastExtensionBeat < 6000,
+  };
 }
 
 function updateTray() {
@@ -165,10 +229,68 @@ function togglePanel() {
 
 /* ------------------------------------------------ ipc */
 
+/* ------------------------------------------------ extension ingest
+ * The browser extension POSTs site-level observations here. Loopback only —
+ * nothing is exposed beyond this machine. */
+
+type ExtensionEvent =
+  | { type: "heartbeat"; category: AppCategory; seconds: number }
+  | { type: "copy"; category: AppCategory; site: string; chars: number };
+
+function startIngestServer() {
+  const server = createServer((req, res) => {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Headers", "content-type");
+    if (req.method === "OPTIONS") {
+      res.writeHead(204).end();
+      return;
+    }
+    if (req.method !== "POST" || req.url !== "/event") {
+      res.writeHead(404).end();
+      return;
+    }
+    let body = "";
+    req.on("data", (chunk) => (body += chunk));
+    req.on("end", () => {
+      try {
+        const event = JSON.parse(body) as ExtensionEvent;
+        lastExtensionBeat = Date.now();
+        if (event.type === "heartbeat" && isBrowser(frontApp)) {
+          if (powerMonitor.getSystemIdleTime() < IDLE_CUTOFF_S) {
+            ledger = addTime(ledger, event.category, Math.min(event.seconds, 5));
+          }
+        } else if (event.type === "copy" && event.chars > 0) {
+          ledger = addCopy(ledger, {
+            source: event.category,
+            app: event.site,
+            chars: event.chars,
+            at: new Date().toISOString(),
+          });
+          persistSession();
+        }
+        pushState();
+        res.writeHead(200, { "content-type": "application/json" }).end('{"ok":true}');
+      } catch {
+        res.writeHead(400).end();
+      }
+    });
+  });
+  server.listen(INGEST_PORT, "127.0.0.1");
+  server.on("error", () => {
+    // Port taken (second instance?) — companion still works without ingest.
+  });
+}
+
 ipcMain.handle("get-state", () => currentState());
 
 ipcMain.handle("reset", () => {
   ledger = emptyLedger(new Date().toISOString());
+  try {
+    rmSync(sessionFile());
+  } catch {
+    // Already absent.
+  }
+  persistSession();
   updateTray();
   return currentState();
 });
@@ -194,12 +316,14 @@ ipcMain.handle(
     };
     const keys = await getKeys();
     const token = await issueCertificate(manifest, keys);
-    const score = computeScore(args.phases);
+    const score = computeSealedScore(args.phases, manifest.evidence);
     return {
       ok: true as const,
       token,
       human: score.human,
       tier: score.tier,
+      grade: score.grade,
+      declaredHuman: score.declaredHuman,
       verifyUrl: `${VERIFY_BASE}/verify?c=${encodeURIComponent(token)}`,
     };
   },
@@ -217,12 +341,14 @@ ipcMain.handle("open-verify", (_evt, url: string) => shell.openExternal(url));
 
 app.whenReady().then(() => {
   if (process.platform === "darwin") app.dock?.hide();
+  restoreSession();
   tray = new Tray(nativeImage.createEmpty());
-  tray.setTitle("◐ 100%");
+  tray.setTitle("◐ —");
   tray.setToolTip("Provenance Companion — click to stamp");
   tray.on("click", togglePanel);
   createPanel();
   startPollers();
+  startIngestServer();
 });
 
 app.on("window-all-closed", () => {

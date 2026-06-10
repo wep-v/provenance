@@ -19,6 +19,29 @@ no account and no database.
    score from the sealed ledger*, so an inflated score fails even with a valid
    signature. Optionally hash-checks the content itself.
 
+## Coverage and attestation grades
+
+A declaration is only as good as what was witnessed. Every certificate seals a
+**coverage record** — how many seconds of the session the tracker observed vs.
+how many it was blind to — and the score is computed as:
+
+```
+human = coverage × declared + (1 − coverage) × 50
+```
+
+**Unobserved time is scored 50/50 human/AI.** Closing the tracker mid-session
+doesn't produce a clean 100%-human stamp; it produces a degraded score and a
+visible gap. Each certificate carries an attestation grade, sealed and
+tamper-proof like everything else:
+
+- **Grade A** — ≥90% of the session observed (continuously witnessed)
+- **Grade B** — partially observed; gaps scored 50/50
+- **Grade C** — <30% observed, or declaration-only
+
+In the Studio, time spent away from the tab is unobserved. In the Companion,
+quitting the app mid-session comes back as recorded unobserved time on relaunch
+(the session ledger persists on disk).
+
 A score travels alone (the badge: `/api/badge?c=<token>`) or with the full ledger of
 who did what (the certificate) — the creator chooses how much detail to share.
 
@@ -55,8 +78,19 @@ npm install
 npm start      # builds and launches the menu-bar app (look for ◐ 100% in the tray)
 ```
 
-v2 candidates (deferred, by design): opt-in keystroke counts via Accessibility,
-browser-tab awareness, per-slide presentation stamps, auto-detecting send/post moments.
+### Browser extension
+
+Browsers are opaque to the companion (it sees "Google Chrome", not the site).
+The extension in `extension/` fixes that: on classified sites it reports the
+active tab's category (claude.ai → AI time, docs.google.com → creation time)
+and the size of anything you copy there, relayed only to the companion's
+loopback ingest endpoint. Load it unpacked in Chrome via `chrome://extensions`;
+for Safari, convert with `xcrun safari-web-extension-converter extension/`
+(see `extension/README.md`).
+
+v2 candidates (deferred, by design): opt-in keystroke counts via Accessibility
+(composition-vs-transcription cadence analysis), per-slide presentation stamps,
+auto-detecting send/post moments.
 
 ## Development
 

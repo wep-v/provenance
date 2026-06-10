@@ -1,13 +1,15 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  computeScore,
+  GRADE_META,
+  computeSealedScore,
   defaultPhases,
   hashContent,
   issueCertificate,
   verifyCertificate,
   type CertificatePayload,
+  type Coverage,
   type Manifest,
   type PhaseDeclarations,
 } from "@/lib/provenance";
@@ -42,13 +44,45 @@ export default function StudioPage() {
   const prevLen = useRef(0);
   const pendingPaste = useRef(false);
 
+  // Coverage: the Studio witnesses the session while its tab is visible.
+  // Time spent away from the tab is unobserved — and scored 50/50.
+  const sessionStart = useRef<{ at: number; iso: string } | null>(null);
+  if (sessionStart.current === null) {
+    sessionStart.current = { at: Date.now(), iso: new Date().toISOString() };
+  }
+  const [hiddenSeconds, setHiddenSeconds] = useState(0);
+  useEffect(() => {
+    let hiddenAt: number | null = null;
+    const onVisibility = () => {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+      } else if (hiddenAt !== null) {
+        const gap = (Date.now() - hiddenAt) / 1000;
+        hiddenAt = null;
+        setHiddenSeconds((s) => s + gap);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
+  function currentCoverage(): Coverage {
+    const total = (Date.now() - sessionStart.current!.at) / 1000;
+    return {
+      startedAt: sessionStart.current!.iso,
+      observedSeconds: Math.max(0, Math.round(total - hiddenSeconds)),
+      unobservedSeconds: Math.round(hiddenSeconds),
+    };
+  }
+
   const score = useMemo(() => {
     try {
-      return computeScore(phases);
+      return computeSealedScore(phases, { ...evidence, coverage: currentCoverage() });
     } catch {
       return null;
     }
-  }, [phases]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phases, evidence, hiddenSeconds]);
 
   const flags = useMemo<HonestyFlag[]>(() => {
     const out: HonestyFlag[] = [];
@@ -137,7 +171,7 @@ export default function StudioPage() {
           createdAt: new Date().toISOString(),
         },
         phases,
-        evidence,
+        evidence: { ...evidence, coverage: currentCoverage() },
       };
       const keys = await getOrCreateKeypair();
       const token = await issueCertificate(manifest, keys);
@@ -263,6 +297,16 @@ export default function StudioPage() {
                   <div className="mt-3 w-full">
                     <SplitBar human={score.human} height={8} />
                   </div>
+                  <p className="mt-2 w-full text-center font-mono text-[10px] text-ink-soft">
+                    {GRADE_META[score.grade].label.toUpperCase()} · DECLARED {score.declaredHuman}% ·{" "}
+                    {Math.round(score.coverageRatio * 100)}% OBSERVED
+                  </p>
+                  {hiddenSeconds >= 1 && (
+                    <p className="mt-1.5 w-full border-l-2 border-machine bg-paper-deep px-2 py-1 text-[11px] text-machine-deep">
+                      {Math.round(hiddenSeconds)}s away from this tab — unobserved time is scored
+                      50/50 human/AI.
+                    </p>
+                  )}
                 </>
               ) : (
                 <p className="py-10 text-sm text-ink-faint">No applicable phases.</p>

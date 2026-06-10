@@ -1,5 +1,5 @@
 import { canonicalize } from "./canonical";
-import { computeScore } from "./score";
+import { computeSealedScore } from "./score";
 import type {
   CertificatePayload,
   Manifest,
@@ -136,10 +136,9 @@ export async function issueCertificate(
   keys: SigningKeypair,
   issuedAt: string = new Date().toISOString(),
 ): Promise<string> {
-  const score = computeScore(manifest.phases);
   const payload: CertificatePayload = {
     manifest,
-    score: { human: score.human, ai: score.ai, tier: score.tier },
+    score: computeSealedScore(manifest.phases, manifest.evidence),
     issued: { at: issuedAt, alg: keys.alg, publicKey: keys.publicKey },
   };
   const payloadBytes = utf8.encode(canonicalize(payload));
@@ -222,10 +221,11 @@ export async function verifyCertificate(
   }
 
   // 2. The sealed score must equal what the manifest actually computes —
-  //    a signer can't claim a higher human share than its own declarations.
+  //    a signer can't claim a higher human share, a better coverage ratio,
+  //    or a stronger grade than its own declarations and evidence support.
   let recomputed;
   try {
-    recomputed = computeScore(payload.manifest.phases);
+    recomputed = computeSealedScore(payload.manifest.phases, payload.manifest.evidence);
   } catch {
     return {
       ok: false,
@@ -236,13 +236,16 @@ export async function verifyCertificate(
   if (
     recomputed.human !== payload.score.human ||
     recomputed.ai !== payload.score.ai ||
-    recomputed.tier !== payload.score.tier
+    recomputed.tier !== payload.score.tier ||
+    recomputed.declaredHuman !== payload.score.declaredHuman ||
+    recomputed.coverageRatio !== payload.score.coverageRatio ||
+    recomputed.grade !== payload.score.grade
   ) {
     return {
       ok: false,
       reason: "score-mismatch",
       detail:
-        "The sealed score does not match the sealed phase declarations. The score was inflated.",
+        "The sealed score does not match the sealed declarations and evidence. The score or grade was inflated.",
     };
   }
 

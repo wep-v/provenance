@@ -199,6 +199,11 @@ export default function Home() {
                 <li>— The score is honestly computed from the declared ledger; it cannot be inflated.</li>
                 <li>— The content (if you check it) is byte-for-byte what was sealed.</li>
                 <li>— The observed evidence — typing, pasting, assists — is the original record.</li>
+                <li>
+                  — How much was witnessed: unobserved time is scored 50/50 human/AI, and the
+                  attestation grade (A continuously observed · B partial · C declaration-only)
+                  is sealed in. Hiding from the tracker costs trust instead of forging it.
+                </li>
               </ul>
             </div>
             <div className="bg-paper p-6">

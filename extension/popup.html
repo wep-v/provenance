@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  body {
+    width: 260px; margin: 0; padding: 14px 16px;
+    background: #f5f0e4; color: #1d1a13; border: 2px solid #1d1a13;
+    font: 12px/1.5 -apple-system, "Helvetica Neue", sans-serif;
+  }
+  h1 { font: 600 15px Georgia, serif; margin: 0; }
+  .label { font-size: 9px; font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase; color: #5e5747; }
+  #status { font-family: ui-monospace, monospace; font-size: 12px; margin-top: 2px; }
+  .ok { color: #832c10; }
+  .down { color: #36506b; }
+  p { color: #5e5747; font-size: 11px; }
+</style>
+</head>
+<body>
+  <h1>Provenance</h1>
+  <div class="label" style="margin-top:8px">Companion link</div>
+  <div id="status">checking…</div>
+  <p>This extension watches which classified sites are active (AI tools vs. writing tools)
+  and what you copy from them, and relays it to the Provenance Companion on this Mac.
+  Nothing is sent anywhere else.</p>
+</body>
+<script src="popup.js"></script>
+</html>

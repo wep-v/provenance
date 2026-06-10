@@ -9,10 +9,13 @@ interface State {
     aiCopiedChars: number;
     humanCopiedChars: number;
     aiCopyEvents: number;
+    observedSeconds: number;
+    unobservedSeconds: number;
   };
   phases: PhaseDeclarations;
   score: Score;
   frontApp: string;
+  extensionConnected: boolean;
 }
 
 declare global {
@@ -25,7 +28,15 @@ declare global {
         kind: string;
         phases: PhaseDeclarations;
       }): Promise<
-        | { ok: true; token: string; human: number; tier: string; verifyUrl: string }
+        | {
+            ok: true;
+            token: string;
+            human: number;
+            tier: string;
+            grade: string;
+            declaredHuman: number;
+            verifyUrl: string;
+          }
         | { ok: false; error: string }
       >;
       copyText(text: string): Promise<void>;
@@ -59,14 +70,22 @@ function effectivePhases(state: State): PhaseDeclarations {
   return merged;
 }
 
-function scoreFor(phases: PhaseDeclarations): { human: number } {
-  // Mirror of lib scoring weights for display; sealing recomputes authoritatively.
+function scoreFor(
+  phases: PhaseDeclarations,
+  summary: State["summary"],
+): { human: number; declared: number; ratio: number; grade: string } {
+  // Mirror of lib scoring for display; sealing recomputes authoritatively.
   const weights: Record<PhaseId, number> = {
     conception: 20, research: 10, drafting: 40, refinement: 20, production: 10,
   };
   let ai = 0;
   for (const id of PHASE_IDS) ai += weights[id] * (phases[id].level / 4);
-  return { human: 100 - Math.round(ai) };
+  const declared = 100 - Math.round(ai);
+  const total = summary.observedSeconds + summary.unobservedSeconds;
+  const ratio = total <= 0 ? 0 : summary.observedSeconds / total;
+  const human = Math.round(ratio * declared + (1 - ratio) * 50);
+  const grade = ratio >= 0.9 ? "A" : ratio >= 0.3 ? "B" : "C";
+  return { human, declared, ratio, grade };
 }
 
 function tierFor(human: number): string {
@@ -84,14 +103,25 @@ function fmtMin(s: number): string {
 function render(state: State) {
   latest = state;
   const phases = effectivePhases(state);
-  const { human } = scoreFor(phases);
+  const { human, declared, ratio, grade } = scoreFor(phases, state.summary);
 
   $("score").innerHTML = `${human}<sup>%</sup>`;
   $("tier").textContent = tierFor(human);
   $("barh").style.width = `${human}%`;
   $("lh").textContent = `HUMAN ${human}`;
-  $("lm").textContent = `AI ${100 - human}`;
+  $("lm").textContent = `AI ${100 - human} · GRADE ${grade}`;
   $("front").textContent = state.frontApp ? `now: ${state.frontApp}` : "";
+
+  $("s-unobs").textContent = fmtMin(state.summary.unobservedSeconds);
+  $("s-grade").textContent = grade;
+  $("s-ext").textContent = state.extensionConnected ? "✓ live" : "not seen";
+  const warn = $("gap-warn");
+  if (state.summary.unobservedSeconds >= 1) {
+    warn.style.display = "block";
+    warn.textContent = `${fmtMin(state.summary.unobservedSeconds)} unobserved (companion was closed) — scored 50/50 human/AI. Declared ${declared}% → effective ${human}% at ${Math.round(ratio * 100)}% coverage.`;
+  } else {
+    warn.style.display = "none";
+  }
 
   $("s-create").textContent = fmtMin(state.summary.creationSeconds);
   $("s-ai").textContent = fmtMin(state.summary.aiSeconds);
@@ -149,7 +179,7 @@ async function stamp() {
     }
     out.className = "";
     out.innerHTML = `
-      <span class="doc-label">Sealed · ${res.human}% human · ${res.tier.replace("-", " ")}</span>
+      <span class="doc-label">Sealed · ${res.human}% human · ${res.tier.replace("-", " ")} · grade ${res.grade}</span>
       <div class="token">${res.token}</div>
       <div class="actions">
         <button id="copy-stamp">Copy stamp</button>
@@ -158,7 +188,7 @@ async function stamp() {
       </div>`;
     $("copy-stamp").addEventListener("click", () =>
       window.companion.copyText(
-        `◐ ${res.human}% human · ${tierFor(res.human)} · Provenance\nVerify: ${res.verifyUrl}`,
+        `◐ ${res.human}% human · ${tierFor(res.human)} · Grade ${res.grade} · Provenance\nVerify: ${res.verifyUrl}`,
       ),
     );
     $("copy-token").addEventListener("click", () => window.companion.copyText(res.token));

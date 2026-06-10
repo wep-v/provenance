@@ -30,7 +30,7 @@ export function inferPhases(summary: LedgerSummary): PhaseDeclarations {
   return phases;
 }
 
-/** Maps the ambient ledger into the PRV1 evidence shape. */
+/** Maps the ambient ledger into the PRV1 evidence shape, coverage included. */
 export function toEvidence(ledger: SessionLedger, summary: LedgerSummary): Evidence {
   return {
     typedChars: summary.humanCopiedChars,
@@ -40,5 +40,10 @@ export function toEvidence(ledger: SessionLedger, summary: LedgerSummary): Evide
     aiAssists: ledger.copies
       .filter((c) => c.source === "ai")
       .map((c) => ({ phase: "drafting" as const, kind: `copy:${c.app}`, at: c.at })),
+    coverage: {
+      startedAt: ledger.startedAt,
+      observedSeconds: Math.round(ledger.observedSeconds),
+      unobservedSeconds: Math.round(ledger.unobservedSeconds),
+    },
   };
 }

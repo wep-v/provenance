@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "Provenance Extension",
+  "version": "0.1.0",
+  "description": "Site-level eyes for the Provenance Companion: AI tools vs. creation tools in your browser, relayed to the local companion only.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1:48217/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://chatgpt.com/*",
+        "*://*.chatgpt.com/*",
+        "*://chat.openai.com/*",
+        "*://claude.ai/*",
+        "*://*.claude.ai/*",
+        "*://gemini.google.com/*",
+        "*://aistudio.google.com/*",
+        "*://perplexity.ai/*",
+        "*://*.perplexity.ai/*",
+        "*://copilot.microsoft.com/*",
+        "*://poe.com/*",
+        "*://chat.deepseek.com/*",
+        "*://grok.com/*",
+        "*://chat.mistral.ai/*",
+        "*://meta.ai/*",
+        "*://docs.google.com/*",
+        "*://mail.google.com/*",
+        "*://outlook.live.com/*",
+        "*://outlook.office.com/*",
+        "*://*.notion.so/*",
+        "*://notion.so/*",
+        "*://*.overleaf.com/*",
+        "*://*.canva.com/*",
+        "*://*.figma.com/*",
+        "*://*.substack.com/*",
+        "*://medium.com/*"
+      ],
+      "js": ["classifier.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Provenance Extension"
+  }
+}

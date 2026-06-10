@@ -68,6 +68,19 @@ export interface PhaseDeclaration {
 
 export type PhaseDeclarations = Record<PhaseId, PhaseDeclaration>;
 
+/**
+ * How much of the work's creation the tracker actually witnessed.
+ * Unobserved time is scored as 50/50 human/AI — evasion by closing the
+ * tracker costs trust instead of forging it.
+ */
+export interface Coverage {
+  startedAt: string;
+  /** Seconds the tracker was running across the session (active or idle). */
+  observedSeconds: number;
+  /** Seconds inside the session the tracker was closed or blind. */
+  unobservedSeconds: number;
+}
+
 /** Signals observed during creation. Ships alongside declarations to keep them honest. */
 export interface Evidence {
   typedChars: number;
@@ -75,7 +88,16 @@ export interface Evidence {
   pasteEvents: number;
   activeSeconds: number;
   aiAssists: { phase: PhaseId; kind: string; at: string }[];
+  coverage?: Coverage;
 }
+
+export type AttestationGrade = "A" | "B" | "C";
+
+export const GRADE_META: Record<AttestationGrade, { label: string; description: string }> = {
+  A: { label: "Grade A", description: "Continuously observed — ≥90% of the session witnessed" },
+  B: { label: "Grade B", description: "Partially observed — gaps scored as 50/50 human/AI" },
+  C: { label: "Grade C", description: "Declaration only — little or no observation" },
+};
 
 export interface Manifest {
   version: 1;
@@ -112,11 +134,24 @@ export interface Score {
   >;
 }
 
+/** The score as sealed: declaration adjusted by observation coverage. */
+export interface SealedScore {
+  /** 0–100 trust-adjusted human share. human + ai = 100. */
+  human: number;
+  ai: number;
+  tier: TierId;
+  /** What the phase ledger alone computes, before the coverage adjustment. */
+  declaredHuman: number;
+  /** 0–1 fraction of the session the tracker witnessed. */
+  coverageRatio: number;
+  grade: AttestationGrade;
+}
+
 export type SignatureAlg = "Ed25519" | "ES256";
 
 export interface CertificatePayload {
   manifest: Manifest;
-  score: { human: number; ai: number; tier: TierId };
+  score: SealedScore;
   issued: {
     at: string;
     alg: SignatureAlg;

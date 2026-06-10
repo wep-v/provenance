@@ -1,8 +1,11 @@
+import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
-import { categorize } from "../registry";
-import { addCopy, addTime, emptyLedger, summarize } from "../ledger";
+import { categorize, isBrowser } from "../registry";
+import { addCopy, addObserved, addTime, addUnobserved, emptyLedger, summarize } from "../ledger";
 import { inferPhases, toEvidence } from "../inference";
-import { computeScore } from "../../../lib/provenance";
+import { computeScore, computeSealedScore } from "../../../lib/provenance";
+
+const require = createRequire(import.meta.url);
 
 describe("registry", () => {
   it("classifies AI tools", () => {
@@ -18,6 +21,12 @@ describe("registry", () => {
   it("defaults to other", () => {
     expect(categorize("Finder")).toBe("other");
     expect(categorize("")).toBe("other");
+  });
+  it("recognizes browsers", () => {
+    expect(isBrowser("Safari")).toBe(true);
+    expect(isBrowser("Google Chrome")).toBe(true);
+    expect(isBrowser("Brave Browser")).toBe(true);
+    expect(isBrowser("Keynote")).toBe(false);
   });
 });
 
@@ -41,6 +50,29 @@ describe("ledger", () => {
     const s = summarize(emptyLedger("t"));
     expect(s.aiTimeShare).toBe(0);
     expect(s.activeSeconds).toBe(0);
+  });
+
+  it("tracks observed vs unobserved time independently of activity", () => {
+    let l = emptyLedger("t");
+    l = addObserved(l, 100);
+    l = addUnobserved(l, 300); // companion was quit mid-session
+    const s = summarize(l);
+    expect(s.observedSeconds).toBe(100);
+    expect(s.unobservedSeconds).toBe(300);
+  });
+
+  it("a closed-tracker session collapses toward 50/50 in the sealed score", () => {
+    let l = emptyLedger("2026-06-09T00:00:00Z");
+    l = addObserved(l, 60);
+    l = addTime(l, "creation", 60);
+    l = addUnobserved(l, 540); // 9 minutes hidden from the tracker
+    const summary = summarize(l);
+    const phases = inferPhases(summary); // all-zero: looks 100% human
+    const sealed = computeSealedScore(phases, toEvidence(l, summary));
+    expect(sealed.declaredHuman).toBe(100);
+    expect(sealed.coverageRatio).toBe(0.1);
+    expect(sealed.human).toBe(55); // 0.1·100 + 0.9·50
+    expect(sealed.grade).toBe("C");
   });
 });
 
@@ -96,10 +128,12 @@ describe("inference", () => {
 });
 
 describe("evidence mapping", () => {
-  it("maps ledger into PRV1 evidence with per-copy assist records", () => {
-    let l = emptyLedger("t");
+  it("maps ledger into PRV1 evidence with per-copy assists and coverage", () => {
+    let l = emptyLedger("2026-06-09T00:00:00Z");
     l = addTime(l, "ai", 100);
     l = addTime(l, "creation", 300);
+    l = addObserved(l, 400);
+    l = addUnobserved(l, 80);
     l = addCopy(l, { source: "ai", app: "ChatGPT", chars: 900, at: "t1" });
     l = addCopy(l, { source: "creation", app: "Pages", chars: 50, at: "t2" });
     const ev = toEvidence(l, summarize(l));
@@ -107,5 +141,34 @@ describe("evidence mapping", () => {
     expect(ev.pastedChars).toBe(900);
     expect(ev.typedChars).toBe(50);
     expect(ev.aiAssists).toEqual([{ phase: "drafting", kind: "copy:ChatGPT", at: "t1" }]);
+    expect(ev.coverage).toEqual({
+      startedAt: "2026-06-09T00:00:00Z",
+      observedSeconds: 400,
+      unobservedSeconds: 80,
+    });
+  });
+});
+
+describe("extension site classifier", () => {
+  const { classifySite } = require("../../../extension/classifier.js");
+
+  it("classifies AI sites including subdomains", () => {
+    expect(classifySite("chatgpt.com")).toBe("ai");
+    expect(classifySite("claude.ai")).toBe("ai");
+    expect(classifySite("www.perplexity.ai")).toBe("ai");
+    expect(classifySite("gemini.google.com")).toBe("ai");
+  });
+
+  it("classifies creation sites", () => {
+    expect(classifySite("docs.google.com")).toBe("creation");
+    expect(classifySite("mail.google.com")).toBe("creation");
+    expect(classifySite("www.notion.so")).toBe("creation");
+  });
+
+  it("does not over-match parent or unrelated domains", () => {
+    expect(classifySite("google.com")).toBe(null);
+    expect(classifySite("notchatgpt.com.evil.com")).toBe(null);
+    expect(classifySite("example.com")).toBe(null);
+    expect(classifySite("")).toBe(null);
   });
 });

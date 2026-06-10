@@ -2,9 +2,12 @@ import {
   PHASES,
   PHASE_META,
   TIERS,
+  type AttestationGrade,
+  type Evidence,
   type PhaseDeclarations,
   type PhaseId,
   type Score,
+  type SealedScore,
   type TierId,
 } from "./types";
 
@@ -57,6 +60,37 @@ export function computeScore(phases: PhaseDeclarations): Score {
   const ai = clamp(Math.round(aiExact), 0, 100);
   const human = 100 - ai;
   return { human, ai, tier: tierFor(human), phaseBreakdown };
+}
+
+/**
+ * The score that gets sealed: the declared score weighted by how much of the
+ * session was actually observed, with unobserved time scored as 50/50.
+ *
+ *   human = coverage·declared + (1 − coverage)·50
+ *
+ * No coverage record at all means declaration-only: full pull to 50, Grade C.
+ */
+export function computeSealedScore(
+  phases: PhaseDeclarations,
+  evidence?: Evidence,
+): SealedScore {
+  const declared = computeScore(phases);
+  const cov = evidence?.coverage;
+  let ratio = 0;
+  if (cov) {
+    const total = cov.observedSeconds + cov.unobservedSeconds;
+    ratio = total <= 0 ? 0 : clamp(cov.observedSeconds / total, 0, 1);
+  }
+  const human = clamp(Math.round(ratio * declared.human + (1 - ratio) * 50), 0, 100);
+  const grade: AttestationGrade = cov && ratio >= 0.9 ? "A" : cov && ratio >= 0.3 ? "B" : "C";
+  return {
+    human,
+    ai: 100 - human,
+    tier: tierFor(human),
+    declaredHuman: declared.human,
+    coverageRatio: Math.round(ratio * 1000) / 1000,
+    grade,
+  };
 }
 
 function clamp(n: number, lo: number, hi: number): number {
