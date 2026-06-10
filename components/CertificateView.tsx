@@ -166,6 +166,23 @@ export function CertificateView({
                 </div>
               ))}
             </dl>
+            {ev.ambient && (
+              <p className="mt-4 border-l-2 border-line-strong px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                <span className="doc-label text-[10px]">Ambient (companion) · </span>
+                During this session the desktop tracker saw{" "}
+                {Math.round(ev.ambient.aiSeconds / 60)}m in AI tools,{" "}
+                {Math.round(ev.ambient.creationSeconds / 60)}m in creation tools, and{" "}
+                {ev.ambient.aiCopiedChars.toLocaleString()} characters copied from AI sources
+                elsewhere on the machine.
+                {ev.ambient.aiSeconds > 60 &&
+                  manifest.phases.drafting.level === 0 &&
+                  manifest.phases.research.level === 0 && (
+                    <span className="mt-1 block font-semibold text-machine-deep">
+                      ⚠ Substantial ambient AI activity with no AI declared in any phase.
+                    </span>
+                  )}
+              </p>
+            )}
             {ev.typing && ev.typing.verdict !== "insufficient" && (
               <p
                 className={`mt-4 border-l-2 px-3 py-2 text-xs leading-relaxed ${

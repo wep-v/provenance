@@ -245,6 +245,15 @@ function startIngestServer() {
       res.writeHead(204).end();
       return;
     }
+    // The Studio polls this to merge ambient context into its certificates —
+    // the orchestration link between the web surface and the desktop shadow.
+    if (req.method === "GET" && req.url === "/state") {
+      const summary = summarize(ledger);
+      res
+        .writeHead(200, { "content-type": "application/json" })
+        .end(JSON.stringify({ ok: true, summary, startedAt: ledger.startedAt }));
+      return;
+    }
     if (req.method !== "POST" || req.url !== "/event") {
       res.writeHead(404).end();
       return;

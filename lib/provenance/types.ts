@@ -91,6 +91,17 @@ export interface Evidence {
   coverage?: Coverage;
   /** Keystroke-rhythm summary (no raw timings); see lib/provenance/cadence.ts. */
   typing?: import("./cadence").TypingSummary;
+  /**
+   * What the ambient tracker (Provenance Companion) saw on the rest of the
+   * machine during this session — orchestrated evidence from a second surface.
+   */
+  ambient?: {
+    source: "companion";
+    aiSeconds: number;
+    creationSeconds: number;
+    otherSeconds: number;
+    aiCopiedChars: number;
+  };
 }
 
 export type AttestationGrade = "A" | "B" | "C";

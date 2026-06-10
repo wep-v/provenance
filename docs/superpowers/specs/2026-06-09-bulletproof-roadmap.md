@@ -39,3 +39,10 @@ time → 50/50 + grade penalty (done). Remaining attacks, prioritized:
   the page). Studio flags live; certificate warns verifiers when rhythm says
   transcription but drafting is declared human. E2E: 460-char steady retype at
   55ms/key → flagged in studio AND on the sealed certificate. 51 tests green.
+- 22:1x — #2 DONE: orchestration. Companion serves GET /state on the loopback
+  ingest port; Studio polls it, baselines at session start, merges the ambient
+  delta into sealed evidence (Evidence.ambient). Tab-hidden time becomes
+  companion-vouched (observed, not 50/50) when linked; ambient AI activity the
+  Studio can't see becomes a live flag + sealed record. E2E: hidden tab stayed
+  Grade A/100% observed via vouching while a 1,200-char chatgpt.com copy was
+  flagged and sealed into the cert.

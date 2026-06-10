@@ -15,6 +15,7 @@ import {
 } from "@/lib/provenance";
 import { getOrCreateKeypair } from "@/lib/studio/keys";
 import { useCreationTracker } from "@/lib/studio/useCreationTracker";
+import { useCompanionLink } from "@/lib/studio/useCompanionLink";
 import { ASSIST_META, runAssist, type AssistKind } from "@/lib/studio/assistant";
 import { ScoreSeal } from "@/components/ScoreSeal";
 import { SplitBar } from "@/components/SplitBar";
@@ -45,13 +46,18 @@ export default function StudioPage() {
   const prevLen = useRef(0);
   const pendingPaste = useRef(false);
 
+  // Orchestration: merge the ambient tracker's view of this machine, if running.
+  const { linked: companionLinked, linkedRef, ambient } = useCompanionLink();
+
   // Coverage: the Studio witnesses the session while its tab is visible.
-  // Time spent away from the tab is unobserved — and scored 50/50.
+  // Time away from the tab is unobserved (scored 50/50) — unless the
+  // companion is linked, in which case it vouches for that time.
   const sessionStart = useRef<{ at: number; iso: string } | null>(null);
   if (sessionStart.current === null) {
     sessionStart.current = { at: Date.now(), iso: new Date().toISOString() };
   }
   const [hiddenSeconds, setHiddenSeconds] = useState(0);
+  const [vouchedSeconds, setVouchedSeconds] = useState(0);
   useEffect(() => {
     let hiddenAt: number | null = null;
     const onVisibility = () => {
@@ -60,14 +66,18 @@ export default function StudioPage() {
       } else if (hiddenAt !== null) {
         const gap = (Date.now() - hiddenAt) / 1000;
         hiddenAt = null;
-        setHiddenSeconds((s) => s + gap);
+        if (linkedRef.current) setVouchedSeconds((s) => s + gap);
+        else setHiddenSeconds((s) => s + gap);
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function currentCoverage(): Coverage {
+    // Companion-vouched time stays inside observedSeconds: a second surface
+    // witnessed it, so it is not blind time.
     const total = (Date.now() - sessionStart.current!.at) / 1000;
     return {
       startedAt: sessionStart.current!.iso,
@@ -102,6 +112,15 @@ export default function StudioPage() {
         });
       }
     }
+    if (ambient.aiSeconds > 30 || ambient.aiCopiedChars > 0) {
+      const target = phases.drafting.level === 0 ? "drafting" : "research";
+      if (phases[target].applicable && phases[target].level === 0) {
+        out.push({
+          phase: target,
+          message: `The companion observed ${Math.round(ambient.aiSeconds / 60)}m in AI tools and ${ambient.aiCopiedChars.toLocaleString()} AI-copied characters on this machine during this session, but this phase is declared fully human. The ambient record ships with the certificate.`,
+        });
+      }
+    }
     const typing = getTyping();
     if (
       typing.verdict === "transcription" &&
@@ -117,7 +136,7 @@ export default function StudioPage() {
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [evidence, phases]);
+  }, [evidence, phases, ambient]);
 
   function bumpPhase(phase: keyof PhaseDeclarations, minLevel: 1 | 2 | 3) {
     setPhases((p) =>
@@ -188,7 +207,15 @@ export default function StudioPage() {
           createdAt: new Date().toISOString(),
         },
         phases,
-        evidence: { ...evidence, coverage: currentCoverage(), typing: getTyping() },
+        evidence: {
+          ...evidence,
+          coverage: currentCoverage(),
+          typing: getTyping(),
+          ...(companionLinked ||
+          ambient.aiSeconds + ambient.creationSeconds + ambient.otherSeconds > 0
+            ? { ambient: { source: "companion" as const, ...ambient } }
+            : {}),
+        },
       };
       const keys = await getOrCreateKeypair();
       const token = await issueCertificate(manifest, keys);
@@ -318,6 +345,21 @@ export default function StudioPage() {
                     {GRADE_META[score.grade].label.toUpperCase()} · DECLARED {score.declaredHuman}% ·{" "}
                     {Math.round(score.coverageRatio * 100)}% OBSERVED
                   </p>
+                  <p className="mt-1.5 w-full text-center font-mono text-[10px]">
+                    {companionLinked ? (
+                      <span className="text-human-deep">
+                        ◐ COMPANION LINKED — AMBIENT LEDGER MERGED
+                      </span>
+                    ) : (
+                      <span className="text-ink-faint">COMPANION NOT DETECTED — TAB-ONLY VIEW</span>
+                    )}
+                  </p>
+                  {vouchedSeconds >= 1 && (
+                    <p className="mt-1.5 w-full border-l-2 border-human bg-paper-deep px-2 py-1 text-[11px] text-human-deep">
+                      {Math.round(vouchedSeconds)}s away from this tab, vouched for by the
+                      companion — still observed.
+                    </p>
+                  )}
                   {hiddenSeconds >= 1 && (
                     <p className="mt-1.5 w-full border-l-2 border-machine bg-paper-deep px-2 py-1 text-[11px] text-machine-deep">
                       {Math.round(hiddenSeconds)}s away from this tab — unobserved time is scored
