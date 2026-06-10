@@ -83,3 +83,12 @@ time → 50/50 + grade penalty (done). Remaining attacks, prioritized:
   checked without trusting the website. npm audit: 2 moderate findings are
   Next.js-pinned postcss (build-time stringifier, not in our threat path) —
   documented, fix ships upstream.
+- 00:0x — iteration 4: extension live-load E2E (real Chromium + unpacked
+  extension): service worker registers, real copy on medium.com relays through
+  background -> loopback ingest -> companion ledger (258ch, creation). Honest
+  gate confirmed: with no browser frontmost on the Mac, heartbeat time is NOT
+  booked. CAPSTONE tri-surface E2E: extension on real claude.ai + companion +
+  Studio simultaneously — mid-session AI-site copy (257ch) flagged live in the
+  Studio and sealed into the certificate's ambient record. Session-scoping
+  honesty confirmed: pre-session AI copies are correctly excluded from the
+  work's delta. Companion README added.
