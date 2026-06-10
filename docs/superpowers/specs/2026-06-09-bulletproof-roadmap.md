@@ -1,0 +1,41 @@
+# Bulletproofing roadmap — 12-hour autonomous session
+
+**Started:** 2026-06-09 ~21:30 local. **Mandate:** make tracking/provenance as
+thorough and bulletproof as possible across extension / desktop / web, including
+orchestration between them. **Ends:** ~09:30 2026-06-10 with a full summary.
+
+## Threat model (what "bulletproof" means here)
+
+Self-attestation can never *prove* absence of AI (second-device / analog hole).
+The achievable goal: every known evasion either (a) leaves a visible mark in the
+certificate, or (b) costs more effort than honesty. Current state: tracker-off
+time → 50/50 + grade penalty (done). Remaining attacks, prioritized:
+
+| # | Attack | Countermeasure | Status |
+|---|--------|----------------|--------|
+| 1 | Retype AI output by hand (Studio shows it as typed) | Keystroke cadence analysis: composition vs transcription rhythm, sealed in evidence | **in progress** |
+| 2 | Work split across surfaces; Studio blind to ambient context | Orchestration: Studio pulls the companion's ambient ledger + coverage into its certificates (one merged record) | queued |
+| 3 | Artifact larger than evidence supports (paste into Word, stamp clipboard) | Verifier plausibility check: artifact size vs observed authorship chars, shown as a ratio | queued |
+| 4 | Backfill/edit a ledger before sealing | Hash-chained heartbeat log; chain head sealed in certificate | queued |
+| 5 | Stamp someone else's old work | Sealed work-span (createdAt from session start, not seal time) + coverage already binds the session window | partial |
+| 6 | Per-slide / multi-part works hide AI parts inside a blended score | Multi-part certificates (one seal per part + roll-up) | queued |
+| 7 | Verifier trust bootstrapping (who checks the checker) | Verifier page works fully offline/client-side (done); publish format spec page | queued |
+
+## Order of work
+
+1. Cadence analysis (lib + Studio + verifier display + honesty flag + tests)
+2. Companion↔Studio orchestration (GET /state on the loopback ingest server;
+   Studio merges ambient ledger; cross-surface coverage)
+3. Verifier plausibility panel (evidence-accounts-for-content ratio)
+4. Hash-chained session log → chain head in certificate
+5. Multi-part (per-slide) certificates if time allows
+6. Format spec page (/format) documenting PRV1 for third-party verifiers
+
+## Worklog
+
+- 21:3x — roadmap written; starting cadence analysis.
+- 21:5x — #1 DONE: cadence analysis (lib/provenance/cadence.ts). Composition vs
+  transcription verdict sealed in evidence (summary only, raw timings never leave
+  the page). Studio flags live; certificate warns verifiers when rhythm says
+  transcription but drafting is declared human. E2E: 460-char steady retype at
+  55ms/key → flagged in studio AND on the sealed certificate. 51 tests green.

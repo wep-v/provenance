@@ -3,6 +3,7 @@ import {
   GRADE_META,
   PHASES,
   PHASE_META,
+  TYPING_VERDICT_META,
   computeScore,
   type CertificatePayload,
 } from "@/lib/provenance";
@@ -165,6 +166,30 @@ export function CertificateView({
                 </div>
               ))}
             </dl>
+            {ev.typing && ev.typing.verdict !== "insufficient" && (
+              <p
+                className={`mt-4 border-l-2 px-3 py-2 text-xs leading-relaxed ${
+                  ev.typing.verdict === "transcription"
+                    ? "border-machine bg-paper-deep text-machine-deep"
+                    : "border-line-strong text-ink-soft"
+                }`}
+              >
+                <span className="doc-label text-[10px]">Typing rhythm · </span>
+                {TYPING_VERDICT_META[ev.typing.verdict]}
+                <span className="ml-1 font-mono text-[10px] text-ink-faint">
+                  ({ev.typing.samples} keys · {ev.typing.longPausesPer100}/100 pauses ·{" "}
+                  {Math.round(ev.typing.backspaceRatio * 100)}% corrections)
+                </span>
+                {ev.typing.verdict === "transcription" &&
+                  manifest.phases.drafting.applicable &&
+                  manifest.phases.drafting.level === 0 && (
+                    <span className="mt-1 block font-semibold">
+                      ⚠ Drafting is declared fully human, but the rhythm is consistent with
+                      retyping text from elsewhere. Judge the claim accordingly.
+                    </span>
+                  )}
+              </p>
+            )}
           </div>
         )}
 

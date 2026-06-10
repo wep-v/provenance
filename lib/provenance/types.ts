@@ -89,6 +89,8 @@ export interface Evidence {
   activeSeconds: number;
   aiAssists: { phase: PhaseId; kind: string; at: string }[];
   coverage?: Coverage;
+  /** Keystroke-rhythm summary (no raw timings); see lib/provenance/cadence.ts. */
+  typing?: import("./cadence").TypingSummary;
 }
 
 export type AttestationGrade = "A" | "B" | "C";

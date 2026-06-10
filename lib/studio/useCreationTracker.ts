@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Evidence, PhaseId } from "@/lib/provenance";
+import { analyzeCadence, type Evidence, type PhaseId, type TypingSummary } from "@/lib/provenance";
 
 const IDLE_CUTOFF_MS = 5000;
+const MAX_GAP_SAMPLES = 5000;
 
 /**
  * Observes how the work is actually being made: characters typed vs. pasted,
@@ -18,6 +19,11 @@ export function useCreationTracker() {
     aiAssists: [],
   });
   const lastActivity = useRef(0);
+  // Cadence: raw inter-key gaps stay in this ref and never leave the page —
+  // only the analyzeCadence summary is sealed.
+  const keyGaps = useRef<number[]>([]);
+  const backspaces = useRef(0);
+  const lastTypedAt = useRef(0);
 
   const touch = useCallback(() => {
     lastActivity.current = Date.now();
@@ -35,9 +41,26 @@ export function useCreationTracker() {
   const recordTyped = useCallback(
     (chars: number) => {
       touch();
+      const now = Date.now();
+      if (chars === 1 && lastTypedAt.current > 0) {
+        const gap = now - lastTypedAt.current;
+        if (keyGaps.current.length < MAX_GAP_SAMPLES) keyGaps.current.push(gap);
+      }
+      lastTypedAt.current = now;
       if (chars > 0) setEvidence((e) => ({ ...e, typedChars: e.typedChars + chars }));
     },
     [touch],
+  );
+
+  const recordBackspace = useCallback(() => {
+    touch();
+    backspaces.current += 1;
+    lastTypedAt.current = 0; // a deletion breaks the typing run
+  }, [touch]);
+
+  const getTyping = useCallback(
+    (): TypingSummary => analyzeCadence(keyGaps.current, backspaces.current),
+    [],
   );
 
   const recordPaste = useCallback(
@@ -63,5 +86,5 @@ export function useCreationTracker() {
     [touch],
   );
 
-  return { evidence, recordTyped, recordPaste, recordAssist, touch };
+  return { evidence, recordTyped, recordPaste, recordAssist, recordBackspace, getTyping, touch };
 }

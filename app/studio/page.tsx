@@ -40,7 +40,8 @@ export default function StudioPage() {
   const [sealing, setSealing] = useState(false);
   const [copied, setCopied] = useState<"token" | "link" | null>(null);
 
-  const { evidence, recordTyped, recordPaste, recordAssist, touch } = useCreationTracker();
+  const { evidence, recordTyped, recordPaste, recordAssist, recordBackspace, getTyping, touch } =
+    useCreationTracker();
   const prevLen = useRef(0);
   const pendingPaste = useRef(false);
 
@@ -101,7 +102,21 @@ export default function StudioPage() {
         });
       }
     }
+    const typing = getTyping();
+    if (
+      typing.verdict === "transcription" &&
+      evidence.typedChars > 400 &&
+      phases.drafting.applicable &&
+      phases.drafting.level === 0
+    ) {
+      out.push({
+        phase: "drafting",
+        message:
+          "Typing rhythm is steady, pause-free and correction-free — it resembles transcribing from another screen rather than composing. The rhythm summary ships with the certificate; verifiers will see it.",
+      });
+    }
     return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [evidence, phases]);
 
   function bumpPhase(phase: keyof PhaseDeclarations, minLevel: 1 | 2 | 3) {
@@ -117,6 +132,8 @@ export default function StudioPage() {
       touch();
     } else if (delta > 0) {
       recordTyped(delta);
+    } else if (delta < 0) {
+      recordBackspace();
     } else {
       touch();
     }
@@ -171,7 +188,7 @@ export default function StudioPage() {
           createdAt: new Date().toISOString(),
         },
         phases,
-        evidence: { ...evidence, coverage: currentCoverage() },
+        evidence: { ...evidence, coverage: currentCoverage(), typing: getTyping() },
       };
       const keys = await getOrCreateKeypair();
       const token = await issueCertificate(manifest, keys);
