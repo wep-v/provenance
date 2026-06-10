@@ -2,6 +2,7 @@ import {
   app,
   BrowserWindow,
   clipboard,
+  globalShortcut,
   ipcMain,
   nativeImage,
   Notification,
@@ -40,6 +41,12 @@ import { inferPhases, toEvidence } from "./inference";
 import { adaptiveHorizonDays, pruneLedger, type StampRecord } from "./retention";
 
 const execAsync = promisify(exec);
+
+// Tests and secondary instances must not touch the user's real session,
+// keys, or stamp history.
+if (process.env.PROVENANCE_USER_DATA) {
+  app.setPath("userData", process.env.PROVENANCE_USER_DATA);
+}
 
 const APP_POLL_MS = 2000;
 const CLIP_POLL_MS = 1500;
@@ -125,7 +132,11 @@ function restoreSession() {
     ledger = { ...emptyLedger(stored.ledger.startedAt), ...stored.ledger };
     const gapSeconds = (Date.now() - stored.lastHeartbeat) / 1000;
     if (gapSeconds > GAP_GRACE_S) {
-      ledger = addUnobserved(ledger, Math.round(gapSeconds));
+      ledger = addUnobserved(
+        ledger,
+        Math.round(gapSeconds),
+        new Date(stored.lastHeartbeat).toISOString(),
+      );
     }
   } catch {
     // No prior session — fresh ledger.
@@ -149,9 +160,13 @@ function readStamps(): StampRecord[] {
   }
 }
 
-function recordStamp() {
+function recordStamp(detail?: { title: string; human: number; grade: string; kind: string }) {
   const stamps = readStamps();
-  stamps.push({ at: new Date().toISOString(), sessionStartedAt: ledger.startedAt });
+  stamps.push({
+    at: new Date().toISOString(),
+    sessionStartedAt: ledger.startedAt,
+    ...detail,
+  });
   try {
     writeFileSync(stampsFile(), JSON.stringify(stamps.slice(-200)));
   } catch {
@@ -423,41 +438,86 @@ ipcMain.handle("reset", () => {
   return currentState();
 });
 
+async function sealClipboardContent(args: {
+  title: string;
+  kind: string;
+  phases: PhaseDeclarations;
+}) {
+  const content = clipboard.readText();
+  if (!content.trim()) {
+    return {
+      ok: false as const,
+      error: "Clipboard is empty — copy the work you're about to send, then stamp it.",
+    };
+  }
+  const summary = summarize(ledger);
+  const manifest: Manifest = {
+    version: 1,
+    work: {
+      title: args.title.trim() || "Untitled work",
+      kind: args.kind,
+      contentHash: await hashContent(content),
+      contentChars: content.length,
+      createdAt: new Date().toISOString(),
+    },
+    phases: args.phases,
+    evidence: toEvidence(ledger, summary, activeSensors()),
+  };
+  const keys = await getKeys();
+  const token = await issueCertificate(manifest, keys);
+  const score = computeSealedScore(args.phases, manifest.evidence);
+  recordStamp({
+    title: manifest.work.title,
+    human: score.human,
+    grade: score.grade,
+    kind: args.kind,
+  });
+  return {
+    ok: true as const,
+    token,
+    human: score.human,
+    tier: score.tier,
+    grade: score.grade,
+    declaredHuman: score.declaredHuman,
+    verifyUrl: `${VERIFY_BASE}/verify?c=${encodeURIComponent(token)}`,
+  };
+}
+
 ipcMain.handle(
   "seal-clipboard",
-  async (_evt, args: { title: string; kind: string; phases: PhaseDeclarations }) => {
-    const content = clipboard.readText();
-    if (!content.trim()) {
-      return { ok: false as const, error: "Clipboard is empty — copy the work you're about to send, then stamp it." };
-    }
-    const summary = summarize(ledger);
-    const manifest: Manifest = {
-      version: 1,
-      work: {
-        title: args.title.trim() || "Untitled work",
-        kind: args.kind,
-        contentHash: await hashContent(content),
-        contentChars: content.length,
-        createdAt: new Date().toISOString(),
-      },
-      phases: args.phases,
-      evidence: toEvidence(ledger, summary, activeSensors()),
-    };
-    const keys = await getKeys();
-    const token = await issueCertificate(manifest, keys);
-    recordStamp();
-    const score = computeSealedScore(args.phases, manifest.evidence);
-    return {
-      ok: true as const,
-      token,
-      human: score.human,
-      tier: score.tier,
-      grade: score.grade,
-      declaredHuman: score.declaredHuman,
-      verifyUrl: `${VERIFY_BASE}/verify?c=${encodeURIComponent(token)}`,
-    };
-  },
+  async (_evt, args: { title: string; kind: string; phases: PhaseDeclarations }) =>
+    sealClipboardContent(args),
 );
+
+ipcMain.handle("get-stamps", () => readStamps());
+
+/**
+ * The universal seamless seal: ⌘⇧S from inside ANY app — Google Docs, Word,
+ * PowerPoint, Mail, Telegram. Copy the work, hit the hotkey, paste the stamp.
+ * Declarations come from inference; open the panel instead to adjust them.
+ */
+async function quickSeal() {
+  const phases = inferPhases(summarize(ledger));
+  const res = await sealClipboardContent({ title: "Quick seal", kind: "other", phases });
+  if (!res.ok) {
+    new Notification({ title: "Nothing to stamp", body: res.error, silent: true }).show();
+    return;
+  }
+  suppressNextClipboard = true;
+  const stamp = `◐ ${res.human}% human · Grade ${res.grade} · Provenance\nVerify: ${res.verifyUrl}`;
+  clipboard.writeText(stamp);
+  lastClipboard = stamp;
+  const note = new Notification({
+    title: `Sealed · ${res.human}% human · Grade ${res.grade}`,
+    body: "Stamp copied — paste it beneath your work. Click to review in the panel.",
+    silent: true,
+  });
+  note.on("click", () => {
+    if (panel && !panel.isVisible()) togglePanel();
+  });
+  note.show();
+  pushState();
+}
 
 ipcMain.handle("purge", () => {
   // The user's right to be forgotten: all tracked behavior, gone now.
@@ -497,7 +557,10 @@ app.whenReady().then(() => {
   createPanel();
   startPollers();
   startIngestServer();
+  globalShortcut.register("CommandOrControl+Shift+S", () => void quickSeal());
 });
+
+app.on("will-quit", () => globalShortcut.unregisterAll());
 
 app.on("window-all-closed", () => {
   // Menu-bar app: stay alive without windows.

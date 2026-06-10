@@ -15,7 +15,12 @@ const OPTS = {
     new URL("../companion/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron", import.meta.url).pathname,
   args: ["companion"],
   cwd: new URL("..", import.meta.url).pathname,
-  env: { ...process.env, PROVENANCE_VERIFY_URL: BASE },
+  env: {
+    ...process.env,
+    PROVENANCE_VERIFY_URL: BASE,
+    // Isolated data dir: tests never pollute the user's real session/stamps.
+    PROVENANCE_USER_DATA: "/tmp/prv-e2e-userdata",
+  },
 };
 const results = [];
 const check = (name, ok, detail = "") => {

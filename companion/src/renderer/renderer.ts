@@ -1,7 +1,17 @@
 /// <reference lib="dom" />
 import type { PhaseDeclarations, PhaseId, Score } from "../../../lib/provenance";
 
+interface StampEntry {
+  at: string;
+  sessionStartedAt: string;
+  title?: string;
+  human?: number;
+  grade?: string;
+  kind?: string;
+}
+
 interface State {
+  ledger: { startedAt: string; gaps?: { at: string; seconds: number }[] };
   summary: {
     activeSeconds: number;
     aiSeconds: number;
@@ -25,6 +35,7 @@ declare global {
       getState(): Promise<State>;
       reset(): Promise<State>;
       purge(): Promise<State>;
+      getStamps(): Promise<StampEntry[]>;
       sealClipboard(args: {
         title: string;
         kind: string;
@@ -211,6 +222,63 @@ async function stamp() {
     btn.textContent = "Stamp what’s on my clipboard";
   }
 }
+
+/* ---- Activity dashboard ---- */
+
+function fmtClock(iso: string): string {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })} ${d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
+}
+
+async function renderActivity() {
+  if (!latest) return;
+  const s = latest.summary;
+  $("act-overview").textContent = `Started ${fmtClock(latest.ledger.startedAt)} · ${fmtMin(
+    s.observedSeconds,
+  )} observed · ${fmtMin(s.unobservedSeconds)} unobserved`;
+  $("a-create").textContent = fmtMin(s.creationSeconds);
+  $("a-ai").textContent = fmtMin(s.aiSeconds);
+  $("a-other").textContent = fmtMin(s.activeSeconds - s.creationSeconds - s.aiSeconds);
+
+  const gaps = latest.ledger.gaps ?? [];
+  $("act-gaps").innerHTML = gaps.length
+    ? gaps
+        .slice(-8)
+        .reverse()
+        .map((g) => `<div class="black">${fmtClock(g.at)} — tracker off for ${fmtMin(g.seconds)}</div>`)
+        .join("")
+    : '<p class="hint" style="text-align:left">None — continuously observed.</p>';
+
+  $("act-inter").textContent =
+    s.askPrompts + s.generatePrompts + s.refinePrompts > 0 || s.aiTextIntoWork > 0
+      ? `${s.askPrompts} asking · ${s.generatePrompts} generating · ${s.refinePrompts} refining · ${s.aiTextIntoWork} AI cop${s.aiTextIntoWork === 1 ? "y" : "ies"} matched into work · ${s.aiCopiedChars.toLocaleString()} ch AI text in`
+      : "No AI interaction observed this session.";
+
+  const stamps = await window.companion.getStamps();
+  $("act-seals").innerHTML = stamps.length
+    ? stamps
+        .slice(-12)
+        .reverse()
+        .map(
+          (st) =>
+            `<div class="sealrow"><span>${st.title ?? "Sealed work"}</span><span class="m">${
+              st.human != null ? `${st.human}% · ${st.grade}` : ""
+            } · ${fmtClock(st.at)}</span></div>`,
+        )
+        .join("")
+    : '<p class="hint" style="text-align:left">No seals yet — stamp something.</p>';
+}
+
+function showTab(which: "stamp" | "activity") {
+  $("view-stamp").style.display = which === "stamp" ? "block" : "none";
+  $("view-activity").style.display = which === "activity" ? "block" : "none";
+  $("tab-stamp").classList.toggle("on", which === "stamp");
+  $("tab-activity").classList.toggle("on", which === "activity");
+  if (which === "activity") void renderActivity();
+}
+
+$("tab-stamp").addEventListener("click", () => showTab("stamp"));
+$("tab-activity").addEventListener("click", () => showTab("activity"));
 
 $("stamp").addEventListener("click", stamp);
 $("reset").addEventListener("click", async () => {

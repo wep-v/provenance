@@ -93,6 +93,19 @@
     <span class="doc-label">Companion</span>
   </header>
 
+  <nav style="display:flex;gap:1px;background:var(--line-strong);border:1px solid var(--line-strong);margin-top:10px">
+    <button class="tab on" id="tab-stamp" style="flex:1;border:0;padding:6px;font:600 11px -apple-system,sans-serif;cursor:pointer">Stamp</button>
+    <button class="tab" id="tab-activity" style="flex:1;border:0;padding:6px;font:600 11px -apple-system,sans-serif;cursor:pointer">Activity</button>
+  </nav>
+  <style>
+    .tab { background: var(--paper-raised); color: var(--ink-soft); }
+    .tab.on { background: var(--ink); color: var(--paper); }
+    #view-activity { display: none; }
+    .black { border-left: 2px solid var(--machine); padding-left: 8px; margin-top: 6px; font-size: 11px; }
+    .sealrow { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 11px; }
+    .sealrow .m { font-family: ui-monospace, monospace; font-size: 10px; color: var(--ink-soft); white-space: nowrap; }
+  </style>
+
   <div class="score-row">
     <span id="score">100<sup>%</sup></span>
     <span>
@@ -103,6 +116,7 @@
   <div class="bar"><div class="h" id="barh" style="width:100%"></div><div class="m"></div></div>
   <div class="legend"><span id="lh">HUMAN 100</span><span id="lm">AI 0</span></div>
 
+  <div id="view-stamp">
   <section>
     <div class="doc-label">Session ledger · <span id="front" style="text-transform:none;letter-spacing:0"></span></div>
     <div class="stats">
@@ -135,9 +149,34 @@
       </select>
     </div>
     <button id="stamp">Stamp what’s on my clipboard</button>
-    <p class="hint">Copy the finished work first — the stamp seals those exact bytes.</p>
+    <p class="hint">Copy the finished work first — the stamp seals those exact bytes. Or press ⌘⇧S from inside any app.</p>
     <div id="result"></div>
   </section>
+  </div>
+
+  <div id="view-activity">
+    <section>
+      <div class="doc-label">This session</div>
+      <p id="act-overview" style="font-size:12px;margin-top:6px"></p>
+      <div class="stats" style="margin-top:8px">
+        <div><span class="doc-label">Creating</span><div class="v" id="a-create">0m</div></div>
+        <div><span class="doc-label">In AI tools</span><div class="v" id="a-ai">0m</div></div>
+        <div><span class="doc-label">Other</span><div class="v" id="a-other">0m</div></div>
+      </div>
+    </section>
+    <section>
+      <div class="doc-label">Blackout periods <span style="float:right">scored 50/50</span></div>
+      <div id="act-gaps"></div>
+    </section>
+    <section>
+      <div class="doc-label">AI interaction</div>
+      <p id="act-inter" style="font-size:11px;margin-top:6px;color:var(--ink-soft)"></p>
+    </section>
+    <section>
+      <div class="doc-label">Your seals</div>
+      <div id="act-seals"></div>
+    </section>
+  </div>
 
   <footer>
     <span>

@@ -32,6 +32,8 @@ export interface SessionLedger {
   aiTextIntoWork: { chars: number; at: string }[];
   /** Aggregates of privacy-pruned detail (see retention.ts) — totals stay true. */
   folded?: import("./retention").FoldedAggregates;
+  /** Blackouts: each stretch the tracker was closed or blind, individually. */
+  gaps?: { at: string; seconds: number }[];
 }
 
 export function emptyLedger(startedAt: string): SessionLedger {
@@ -56,8 +58,16 @@ export function addObserved(ledger: SessionLedger, seconds: number): SessionLedg
 }
 
 /** A tracking gap — e.g. the companion was quit and relaunched mid-session. */
-export function addUnobserved(ledger: SessionLedger, seconds: number): SessionLedger {
-  return { ...ledger, unobservedSeconds: ledger.unobservedSeconds + seconds };
+export function addUnobserved(
+  ledger: SessionLedger,
+  seconds: number,
+  at?: string,
+): SessionLedger {
+  return {
+    ...ledger,
+    unobservedSeconds: ledger.unobservedSeconds + seconds,
+    gaps: at ? [...(ledger.gaps ?? []), { at, seconds }] : ledger.gaps,
+  };
 }
 
 export function addTime(
