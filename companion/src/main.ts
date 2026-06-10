@@ -318,6 +318,7 @@ ipcMain.handle(
         title: args.title.trim() || "Untitled work",
         kind: args.kind,
         contentHash: await hashContent(content),
+        contentChars: content.length,
         createdAt: new Date().toISOString(),
       },
       phases: args.phases,

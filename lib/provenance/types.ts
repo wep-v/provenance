@@ -119,6 +119,9 @@ export interface Manifest {
     kind: string;
     /** base64url SHA-256 of the work's content. */
     contentHash: string;
+    /** Length of the sealed content — lets verifiers judge whether the
+     * observed evidence plausibly accounts for the artifact. */
+    contentChars?: number;
     createdAt: string;
   };
   phases: PhaseDeclarations;

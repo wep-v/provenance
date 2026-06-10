@@ -46,3 +46,11 @@ time → 50/50 + grade penalty (done). Remaining attacks, prioritized:
   Studio can't see becomes a live flag + sealed record. E2E: hidden tab stayed
   Grade A/100% observed via vouching while a 1,200-char chatgpt.com copy was
   flagged and sealed into the cert.
+- 22:3x — #3 DONE: plausibility. work.contentChars sealed into manifests;
+  observedAuthorshipRatio() shows what share of the artifact was witnessed
+  arriving; verifier warns below 50% ("stamp someone else's work" attack now
+  visibly self-discrediting).
+- 22:4x — #4 DONE: multi-part verification. /verify accepts several tokens
+  (one per slide/part); roll-up weighted by part size, grade set by the weakest
+  part, invalid parts force Grade C. E2E: human slide + AI slide → 73% human,
+  Grade A, 2/2 valid, plausibility warning on the unwitnessed part.

@@ -5,6 +5,7 @@ import {
   PHASE_META,
   TYPING_VERDICT_META,
   computeScore,
+  observedAuthorshipRatio,
   type CertificatePayload,
 } from "@/lib/provenance";
 import { ScoreSeal } from "./ScoreSeal";
@@ -31,6 +32,7 @@ export function CertificateView({
   const breakdown = computeScore(manifest.phases).phaseBreakdown;
   const ev = manifest.evidence;
   const issuedDate = new Date(issued.at);
+  const authorship = observedAuthorshipRatio(manifest);
 
   return (
     <article className="relative border-2 border-ink bg-paper-raised shadow-[6px_6px_0_var(--paper-deep)]">
@@ -166,6 +168,24 @@ export function CertificateView({
                 </div>
               ))}
             </dl>
+            {authorship !== null && (
+              <p
+                className={`mt-4 border-l-2 px-3 py-2 text-xs leading-relaxed ${
+                  authorship < 0.5
+                    ? "border-machine bg-paper-deep text-machine-deep"
+                    : "border-line-strong text-ink-soft"
+                }`}
+              >
+                <span className="doc-label text-[10px]">Plausibility · </span>
+                Witnessed text events account for {Math.round(authorship * 100)}% of the
+                artifact&rsquo;s {manifest.work.contentChars!.toLocaleString()} characters.
+                {authorship < 0.5 && (
+                  <span className="mt-1 block font-semibold">
+                    ⚠ Most of this artifact materialized outside the tracker&rsquo;s sight.
+                  </span>
+                )}
+              </p>
+            )}
             {ev.ambient && (
               <p className="mt-4 border-l-2 border-line-strong px-3 py-2 text-xs leading-relaxed text-ink-soft">
                 <span className="doc-label text-[10px]">Ambient (companion) · </span>

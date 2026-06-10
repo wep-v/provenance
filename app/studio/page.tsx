@@ -204,6 +204,7 @@ export default function StudioPage() {
           title: title.trim() || "Untitled work",
           kind,
           contentHash: await hashContent(content),
+          contentChars: content.length,
           createdAt: new Date().toISOString(),
         },
         phases,
