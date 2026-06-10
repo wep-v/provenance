@@ -19,6 +19,9 @@ export function SiteHeader({ active }: { active?: "studio" | "verify" }) {
           >
             Studio
           </Link>
+          <Link href="/download" className="doc-label transition-colors hover:text-human">
+            Download
+          </Link>
           <Link
             href="/verify"
             className={`doc-label transition-colors hover:text-human ${
