@@ -47,7 +47,7 @@ const IDLE_CUTOFF_S = 10;
 /** Gaps longer than this between heartbeats count as unobserved time. */
 const GAP_GRACE_S = 15;
 const INGEST_PORT = 48217;
-const VERIFY_BASE = process.env.PROVENANCE_VERIFY_URL ?? "http://localhost:4100";
+const VERIFY_BASE = process.env.PROVENANCE_VERIFY_URL ?? "https://authenticity-ruby.vercel.app";
 
 let tray: Tray | null = null;
 let panel: BrowserWindow | null = null;
