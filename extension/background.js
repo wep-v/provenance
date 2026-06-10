@@ -5,7 +5,7 @@
  * what it didn't see as unobserved).
  */
 const ENDPOINT = "http://127.0.0.1:48217/event";
-const runtime = typeof chrome !== "undefined" ? chrome : browser;
+const runtime = typeof browser !== "undefined" ? browser : chrome;
 
 const RELAYED = new Set(["heartbeat", "copy", "prompt", "paste-in-ai", "paste-in"]);
 

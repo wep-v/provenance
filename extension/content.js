@@ -7,8 +7,8 @@
  * AI-text-into-work correlation). Everything relays to the local companion.
  */
 (function () {
-  const runtime = (typeof chrome !== "undefined" ? chrome : browser).runtime;
-  const storage = (typeof chrome !== "undefined" ? chrome : browser).storage;
+  const runtime = (typeof browser !== "undefined" ? browser : chrome).runtime;
+  const storage = (typeof browser !== "undefined" ? browser : chrome).storage;
   const category = self.ProvenanceClassifier.classifySite(location.hostname);
   if (!category) return;
 

@@ -86,6 +86,13 @@ describe("computeSealedScore — coverage adjustment", () => {
     expect(s.grade).toBe("A");
   });
 
+  it("the extension alone never unlocks Grade A — it can't vouch for the machine", () => {
+    // Another browser, or another window without the extension, could be
+    // doing the AI work. Deep trust needs the machine-level observer too.
+    const s = computeSealedScore(defaultPhases(), evidence(600, 0, ["extension.deep"]));
+    expect(s.grade).toBe("B");
+  });
+
   it("no sensors means Grade C regardless of claimed coverage", () => {
     const s = computeSealedScore(defaultPhases(), evidence(600, 0, []));
     expect(s.grade).toBe("C");

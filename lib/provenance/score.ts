@@ -71,7 +71,12 @@ export function computeScore(phases: PhaseDeclarations): Score {
  */
 export function observationDepth(sensors?: string[]): "deep" | "standard" | "none" {
   if (!sensors || sensors.length === 0) return "none";
-  if (sensors.includes("studio") || sensors.includes("extension.deep")) return "deep";
+  if (sensors.includes("studio")) return "deep";
+  // A browser extension alone cannot vouch for the machine: another browser
+  // (or another window without the extension) could be doing the AI work.
+  // Deep requires the machine-level observer (companion) PLUS the extension's
+  // deep mode — each covers the other's blind spot.
+  if (sensors.includes("companion") && sensors.includes("extension.deep")) return "deep";
   return "standard";
 }
 

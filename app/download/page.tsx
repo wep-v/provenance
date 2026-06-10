@@ -43,30 +43,67 @@ export default function DownloadPage() {
             >
               Download for Mac ↓
             </a>
-            <p className="mt-3 text-[11px] leading-relaxed text-ink-faint">
-              Unzip, drag to Applications, then <strong>right-click → Open</strong> the first
-              time (the build is unsigned while in beta). Look for ◐ in your menu bar.
-            </p>
+            <div className="mt-3 text-[11px] leading-relaxed text-ink-faint">
+              <p>
+                Unzip and drag to Applications. macOS will say the app is{" "}
+                <strong>&ldquo;damaged&rdquo;</strong> — it isn&rsquo;t; that&rsquo;s
+                Gatekeeper&rsquo;s message for unsigned beta downloads. Clear it once in
+                Terminal, then open normally:
+              </p>
+              <pre className="mt-1.5 overflow-x-auto border border-line-strong bg-paper p-2 font-mono text-[10px]">
+                xattr -dr com.apple.quarantine &quot;/Applications/Provenance Companion.app&quot;
+              </pre>
+              <p className="mt-1">Look for ◐ in your menu bar.</p>
+            </div>
           </div>
 
           {/* Extension */}
           <div className="rise rise-4 border-2 border-ink bg-paper-raised p-6 shadow-[5px_5px_0_var(--paper-deep)]">
-            <p className="doc-label">Chrome · Brave · Arc · Edge (Safari via Xcode)</p>
-            <h2 className="font-display mt-1 text-2xl font-semibold">Browser extension</h2>
-            <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-ink-soft">
-              <li>— Gives the Companion eyes inside the browser: AI sites vs. writing sites</li>
-              <li>— Deep observation (opt-in): how you use AI — asking vs. generating vs. refining, classified on-device</li>
-              <li>— Required for Grade A certificates: full transparency earns full trust</li>
-            </ul>
-            <ol className="mt-4 list-decimal space-y-1 pl-5 font-mono text-xs text-ink-soft">
-              <li>
-                <a className="underline decoration-line-strong underline-offset-2 hover:text-human" href="https://github.com/wep-v/provenance/tree/main/extension">
-                  Get the extension folder from GitHub
-                </a>
-              </li>
-              <li>chrome://extensions → Developer mode → Load unpacked</li>
-              <li>Click the extension icon → enable Deep observation</li>
-            </ol>
+            <p className="doc-label">Browser extension · pick yours</p>
+            <h2 className="font-display mt-1 text-2xl font-semibold">Eyes inside the browser</h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              AI sites vs. writing sites, and (opt-in) how you use AI — asking, generating, or
+              refining, classified on-device. Paired with the Companion it unlocks Grade A;
+              alone it cannot, since another browser or window could sit outside its sight.
+            </p>
+            <div className="mt-4 space-y-3 text-xs leading-relaxed text-ink-soft">
+              <div>
+                <p className="font-semibold text-ink">Chrome · Brave · Edge · Arc</p>
+                <p>
+                  <a className="underline decoration-line-strong underline-offset-2 hover:text-human" href="/downloads/provenance-extension-chromium.zip">
+                    Download zip
+                  </a>{" "}
+                  → unzip → <span className="font-mono text-[11px]">chrome://extensions</span> (or{" "}
+                  <span className="font-mono text-[11px]">brave://extensions</span>) → Developer
+                  mode → Load unpacked → select the folder.
+                </p>
+              </div>
+              <div>
+                <p className="font-semibold text-ink">Firefox</p>
+                <p>
+                  <a className="underline decoration-line-strong underline-offset-2 hover:text-human" href="/downloads/provenance-extension-firefox.zip">
+                    Download zip
+                  </a>{" "}
+                  → <span className="font-mono text-[11px]">about:debugging#/runtime/this-firefox</span>{" "}
+                  → Load Temporary Add-on → pick the zip.
+                </p>
+              </div>
+              <div>
+                <p className="font-semibold text-ink">Safari</p>
+                <p>
+                  <a className="underline decoration-line-strong underline-offset-2 hover:text-human" href="/downloads/provenance-extension-safari.zip">
+                    Download app
+                  </a>{" "}
+                  → open it once → Safari → Settings → Extensions → enable. (Safari requires
+                  &ldquo;Allow unsigned extensions&rdquo; in the Develop menu while in beta.)
+                </p>
+              </div>
+            </div>
+            <p className="mt-4 text-[11px] leading-relaxed text-ink-faint">
+              Official store listings (Chrome Web Store, Firefox Add-ons, App Store) are
+              prepared and pending developer-account registration — these direct downloads are
+              identical builds.
+            </p>
           </div>
         </div>
 

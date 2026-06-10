@@ -1,4 +1,4 @@
-const runtime = typeof chrome !== "undefined" ? chrome : browser;
+const runtime = typeof browser !== "undefined" ? browser : chrome;
 
 runtime.storage.local.get(["companionUp", "lastRelay", "deepMode"]).then(({ companionUp, lastRelay, deepMode }) => {
   const el = document.getElementById("status");
