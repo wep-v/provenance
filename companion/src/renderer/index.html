@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Provenance Companion</title>
+<style>
+  :root {
+    --paper: #f5f0e4;
+    --paper-raised: #faf6ec;
+    --paper-deep: #ece4d1;
+    --ink: #1d1a13;
+    --ink-soft: #5e5747;
+    --ink-faint: #8c8472;
+    --line: #d6cbb2;
+    --line-strong: #b5a988;
+    --human: #b03f1c;
+    --human-deep: #832c10;
+    --machine: #36506b;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font: 13px/1.45 -apple-system, "Helvetica Neue", sans-serif;
+    border: 2px solid var(--ink);
+    height: 100vh;
+    overflow-y: auto;
+    padding: 14px 16px 16px;
+    user-select: none;
+  }
+  .doc-label {
+    font-size: 9px; font-weight: 600; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--ink-soft);
+  }
+  header { display: flex; align-items: baseline; justify-content: space-between; }
+  header h1 { font: 600 16px Georgia, serif; }
+  .score-row { display: flex; align-items: baseline; gap: 10px; margin-top: 10px; }
+  #score { font: 600 44px Georgia, serif; }
+  #score sup { font-size: 18px; }
+  #tier { font: italic 600 15px Georgia, serif; color: var(--human); }
+  .bar { display: flex; height: 8px; border: 1px solid var(--ink); margin-top: 8px; overflow: hidden; }
+  .bar .h { background: var(--human); transition: width 0.4s; }
+  .bar .m { background: var(--machine); flex: 1; }
+  .legend { display: flex; justify-content: space-between; font: 10px ui-monospace, monospace; color: var(--ink-soft); margin-top: 3px; }
+  section { margin-top: 14px; border-top: 1px solid var(--line-strong); padding-top: 10px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1px; background: var(--line-strong); border: 1px solid var(--line-strong); margin-top: 8px; }
+  .stats div { background: var(--paper-raised); padding: 5px 7px; }
+  .stats .v { font: 12px ui-monospace, monospace; margin-top: 1px; }
+  .phase { display: grid; grid-template-columns: 1fr 110px; align-items: center; gap: 8px; padding: 4px 0; }
+  .phase .name { font-size: 12px; font-weight: 600; }
+  .phase .lvl { font-size: 10px; color: var(--ink-faint); display: block; font-weight: 400; }
+  .seg { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; background: var(--line-strong); border: 1px solid var(--line-strong); }
+  .seg button {
+    border: 0; background: var(--paper-raised); color: var(--ink-soft);
+    font: 10px ui-monospace, monospace; padding: 4px 0; cursor: pointer;
+  }
+  .seg button.on0 { background: var(--human); color: var(--paper); }
+  .seg button.on { background: var(--machine); color: var(--paper); }
+  input, select {
+    width: 100%; border: 1px solid var(--line-strong); background: var(--paper-raised);
+    padding: 7px 8px; font: 13px -apple-system, sans-serif; color: var(--ink); outline: none;
+  }
+  input:focus { border-color: var(--human); }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  .row select { width: 110px; }
+  #stamp {
+    width: 100%; margin-top: 10px; padding: 11px; border: 0; cursor: pointer;
+    background: var(--human); color: var(--paper); font: 600 15px Georgia, serif;
+  }
+  #stamp:hover { background: var(--human-deep); }
+  #stamp:disabled { opacity: 0.5; cursor: default; }
+  .hint { font-size: 10px; color: var(--ink-faint); margin-top: 6px; text-align: center; }
+  #result { display: none; margin-top: 10px; border: 2px solid var(--ink); background: var(--paper-raised); padding: 10px; }
+  #result.err { border-color: var(--human); }
+  #result .token {
+    font: 9px/1.5 ui-monospace, monospace; color: var(--ink-soft); max-height: 54px;
+    overflow-y: auto; word-break: break-all; margin-top: 6px; user-select: text;
+  }
+  #result .actions { display: flex; gap: 6px; margin-top: 8px; }
+  #result .actions button {
+    border: 1px solid var(--ink); background: transparent; padding: 5px 9px;
+    font: 10px ui-monospace, monospace; cursor: pointer; color: var(--ink);
+  }
+  #result .actions button:hover { background: var(--ink); color: var(--paper); }
+  footer { margin-top: 12px; display: flex; justify-content: space-between; align-items: baseline; }
+  #reset { border: 0; background: none; font-size: 10px; color: var(--ink-soft); text-decoration: underline; cursor: pointer; }
+  .fine { font-size: 9px; color: var(--ink-faint); max-width: 240px; text-align: right; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Provenance</h1>
+    <span class="doc-label">Companion</span>
+  </header>
+
+  <div class="score-row">
+    <span id="score">100<sup>%</sup></span>
+    <span>
+      <span class="doc-label">human</span><br />
+      <span id="tier">Handmade</span>
+    </span>
+  </div>
+  <div class="bar"><div class="h" id="barh" style="width:100%"></div><div class="m"></div></div>
+  <div class="legend"><span id="lh">HUMAN 100</span><span id="lm">AI 0</span></div>
+
+  <section>
+    <div class="doc-label">Session ledger · <span id="front" style="text-transform:none;letter-spacing:0"></span></div>
+    <div class="stats">
+      <div><span class="doc-label">Creating</span><div class="v" id="s-create">0m</div></div>
+      <div><span class="doc-label">In AI tools</span><div class="v" id="s-ai">0m</div></div>
+      <div><span class="doc-label">Other</span><div class="v" id="s-other">0m</div></div>
+      <div><span class="doc-label">AI text in</span><div class="v" id="s-aichars">0 ch</div></div>
+      <div><span class="doc-label">Human copies</span><div class="v" id="s-hchars">0 ch</div></div>
+      <div><span class="doc-label">AI copies</span><div class="v" id="s-events">0</div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="doc-label">Declared phases <span style="float:right">0 none → 4 autonomous</span></div>
+    <div id="phases"></div>
+  </section>
+
+  <section>
+    <div class="doc-label">The stamp moment</div>
+    <div class="row">
+      <input id="title" placeholder="What are you about to send?" />
+      <select id="kind">
+        <option>email</option><option>post</option><option>document</option>
+        <option>presentation</option><option>message</option><option>other</option>
+      </select>
+    </div>
+    <button id="stamp">Stamp what’s on my clipboard</button>
+    <p class="hint">Copy the finished work first — the stamp seals those exact bytes.</p>
+    <div id="result"></div>
+  </section>
+
+  <footer>
+    <button id="reset">Reset session</button>
+    <p class="fine">Observes frontmost app &amp; clipboard only. No keystrokes, no content leaves this Mac until you stamp.</p>
+  </footer>
+
+<script src="./renderer.js"></script>
+</body>
+</html>

@@ -32,6 +32,32 @@ who did what (the certificate) — the creator chooses how much detail to share.
 why the observed evidence ships alongside them, and why the `PRV1` format is designed
 as the contract a future identity/zero-knowledge layer plugs into.
 
+## Provenance Companion (macOS menu-bar app)
+
+The ambient version of the same idea: an app that quietly shadows how you work and
+surfaces only at the moment of sharing. It lives in your menu bar showing your live
+session score (`◐ 97%`), and observes two signals that need **no invasive permissions**:
+
+- **Where your time goes** — which app is frontmost (AI tools vs. creation tools vs.
+  other), polled via `lsappinfo`, idle time excluded.
+- **Clipboard provenance** — text copied while an AI app is frontmost is recorded as
+  AI-authored characters entering your work.
+
+When you're about to send or post, the artifact is on your clipboard — click the tray,
+review the inferred phase ledger (inference proposes, you declare; evidence ships
+regardless), and **Stamp what's on my clipboard**. The exact bytes are hashed and
+sealed into the same `PRV1` token, which the web verifier checks like any other.
+No keystrokes are recorded, and nothing leaves your Mac until you stamp.
+
+```bash
+cd companion
+npm install
+npm start      # builds and launches the menu-bar app (look for ◐ 100% in the tray)
+```
+
+v2 candidates (deferred, by design): opt-in keystroke counts via Accessibility,
+browser-tab awareness, per-slide presentation stamps, auto-detecting send/post moments.
+
 ## Development
 
 ```bash
