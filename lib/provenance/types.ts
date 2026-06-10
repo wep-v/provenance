@@ -1,0 +1,137 @@
+/**
+ * Provenance core types — the portable contract between the Studio (which
+ * observes creation), the scoring engine, and the certificate layer.
+ */
+
+export const PHASES = [
+  "conception",
+  "research",
+  "drafting",
+  "refinement",
+  "production",
+] as const;
+
+export type PhaseId = (typeof PHASES)[number];
+
+export const PHASE_META: Record<
+  PhaseId,
+  { label: string; weight: number; description: string }
+> = {
+  conception: {
+    label: "Conception",
+    weight: 20,
+    description: "Where the idea came from",
+  },
+  research: {
+    label: "Research",
+    weight: 10,
+    description: "Gathering facts and references",
+  },
+  drafting: {
+    label: "Drafting",
+    weight: 40,
+    description: "Creating the substance of the work",
+  },
+  refinement: {
+    label: "Refinement",
+    weight: 20,
+    description: "Editing, restructuring, polishing",
+  },
+  production: {
+    label: "Production",
+    weight: 10,
+    description: "Formatting and final assembly",
+  },
+};
+
+/** AI involvement per phase, 0 (none) → 4 (fully autonomous). */
+export type AiLevel = 0 | 1 | 2 | 3 | 4;
+
+export const AI_LEVEL_META: Record<
+  AiLevel,
+  { label: string; description: string }
+> = {
+  0: { label: "None", description: "Entirely human" },
+  1: { label: "Consulted", description: "AI answered questions; human did the work" },
+  2: { label: "Collaborated", description: "Human and AI co-created" },
+  3: { label: "Delegated", description: "AI produced it; human directed and reviewed" },
+  4: { label: "Autonomous", description: "AI produced it; human passed it through" },
+};
+
+export interface PhaseDeclaration {
+  level: AiLevel;
+  /** false = this phase didn't occur for this work; its weight redistributes. */
+  applicable: boolean;
+  notes?: string;
+  tools?: string[];
+}
+
+export type PhaseDeclarations = Record<PhaseId, PhaseDeclaration>;
+
+/** Signals observed during creation. Ships alongside declarations to keep them honest. */
+export interface Evidence {
+  typedChars: number;
+  pastedChars: number;
+  pasteEvents: number;
+  activeSeconds: number;
+  aiAssists: { phase: PhaseId; kind: string; at: string }[];
+}
+
+export interface Manifest {
+  version: 1;
+  work: {
+    title: string;
+    kind: string;
+    /** base64url SHA-256 of the work's content. */
+    contentHash: string;
+    createdAt: string;
+  };
+  phases: PhaseDeclarations;
+  evidence?: Evidence;
+}
+
+export const TIERS = [
+  { id: "handmade", label: "Handmade", min: 95 },
+  { id: "human-led", label: "Human-led", min: 75 },
+  { id: "collaborative", label: "Collaborative", min: 40 },
+  { id: "ai-led", label: "AI-led", min: 10 },
+  { id: "ai-made", label: "AI-made", min: 0 },
+] as const;
+
+export type TierId = (typeof TIERS)[number]["id"];
+
+export interface Score {
+  /** 0–100, rounded. human + ai = 100. */
+  human: number;
+  ai: number;
+  tier: TierId;
+  /** Per-phase share of the AI total, in normalized weight points. */
+  phaseBreakdown: Record<
+    PhaseId,
+    { weight: number; level: AiLevel; aiPoints: number; applicable: boolean }
+  >;
+}
+
+export type SignatureAlg = "Ed25519" | "ES256";
+
+export interface CertificatePayload {
+  manifest: Manifest;
+  score: { human: number; ai: number; tier: TierId };
+  issued: {
+    at: string;
+    alg: SignatureAlg;
+    /** base64url raw/spki public key of the creator. */
+    publicKey: string;
+  };
+}
+
+export type VerifyFailure =
+  | "malformed"
+  | "unsupported-version"
+  | "bad-signature"
+  | "score-mismatch"
+  | "content-mismatch";
+
+export type VerifyResult =
+  | { ok: true; payload: CertificatePayload; keyFingerprint: string }
+  | { ok: false; reason: VerifyFailure; detail: string };
