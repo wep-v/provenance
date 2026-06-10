@@ -63,6 +63,20 @@ export function useCreationTracker() {
     [],
   );
 
+  /** Fresh observation state for the next part of a multi-part work. */
+  const resetTracking = useCallback(() => {
+    keyGaps.current = [];
+    backspaces.current = 0;
+    lastTypedAt.current = 0;
+    setEvidence({
+      typedChars: 0,
+      pastedChars: 0,
+      pasteEvents: 0,
+      activeSeconds: 0,
+      aiAssists: [],
+    });
+  }, []);
+
   const recordPaste = useCallback(
     (chars: number) => {
       touch();
@@ -86,5 +100,14 @@ export function useCreationTracker() {
     [touch],
   );
 
-  return { evidence, recordTyped, recordPaste, recordAssist, recordBackspace, getTyping, touch };
+  return {
+    evidence,
+    recordTyped,
+    recordPaste,
+    recordAssist,
+    recordBackspace,
+    getTyping,
+    resetTracking,
+    touch,
+  };
 }

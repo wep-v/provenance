@@ -184,6 +184,55 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ------------------------------------------------------- defense stack */}
+      <section className="border-b border-line-strong">
+        <div className="mx-auto max-w-6xl px-6 py-14">
+          <p className="doc-label">The defense stack</p>
+          <h2 className="font-display mt-2 text-3xl font-semibold tracking-tight">
+            Hiding costs more than honesty.
+          </h2>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink-soft">
+            No system can prove the absence of AI. What this one does instead: every known
+            way of cheating leaves a visible mark on the certificate.
+          </p>
+          <div className="mt-8 grid gap-px border border-line-strong bg-line-strong sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              [
+                "Close the tracker",
+                "Gaps are recorded; unobserved time is scored 50/50 and the grade drops. Quit-and-relaunch comes back as blind time on the ledger.",
+              ],
+              [
+                "Retype AI output by hand",
+                "Keystroke rhythm is analyzed: steady, pause-free, correction-free typing is flagged as transcription-like — on the certificate, where the receiver sees it.",
+              ],
+              [
+                "Use AI on another surface",
+                "The desktop companion and browser extension merge their view into the seal: ambient AI time and AI-site copies travel with the certificate.",
+              ],
+              [
+                "Stamp someone else's work",
+                "The artifact's size is sealed. If witnessed text accounts for a fraction of it, the certificate says so.",
+              ],
+              [
+                "Hide AI inside a blend",
+                "Multi-part works carry one seal per part; the roll-up is weighted by size and graded by the weakest part.",
+              ],
+              [
+                "Inflate the number",
+                "Verifiers recompute the score, the coverage ratio and the grade from the sealed record. Any mismatch breaks the seal.",
+              ],
+            ].map(([attack, counter]) => (
+              <div key={attack} className="bg-paper px-5 py-5">
+                <p className="font-display text-lg font-semibold text-machine-deep line-through decoration-human decoration-2">
+                  {attack}
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-ink-soft">{counter}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ------------------------------------------------------- honesty */}
       <section className="border-b border-line-strong">
         <div className="mx-auto max-w-6xl px-6 py-14">

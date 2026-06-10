@@ -13,6 +13,7 @@ import {
   type Manifest,
   type PhaseDeclarations,
 } from "@/lib/provenance";
+import QRCode from "qrcode";
 import { getOrCreateKeypair } from "@/lib/studio/keys";
 import { useCreationTracker } from "@/lib/studio/useCreationTracker";
 import { useCompanionLink } from "@/lib/studio/useCompanionLink";
@@ -31,6 +32,14 @@ interface Sealed {
   fingerprint: string;
 }
 
+interface SealedPart {
+  title: string;
+  token: string;
+  human: number;
+  grade: string;
+  chars: number;
+}
+
 export default function StudioPage() {
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState("email");
@@ -39,10 +48,20 @@ export default function StudioPage() {
   const [assistOutput, setAssistOutput] = useState<{ kind: AssistKind; text: string } | null>(null);
   const [sealed, setSealed] = useState<Sealed | null>(null);
   const [sealing, setSealing] = useState(false);
-  const [copied, setCopied] = useState<"token" | "link" | null>(null);
+  const [copied, setCopied] = useState<"token" | "link" | "parts" | null>(null);
+  const [parts, setParts] = useState<SealedPart[]>([]);
+  const [qr, setQr] = useState<string | null>(null);
 
-  const { evidence, recordTyped, recordPaste, recordAssist, recordBackspace, getTyping, touch } =
-    useCreationTracker();
+  const {
+    evidence,
+    recordTyped,
+    recordPaste,
+    recordAssist,
+    recordBackspace,
+    getTyping,
+    resetTracking,
+    touch,
+  } = useCreationTracker();
   const prevLen = useRef(0);
   const pendingPaste = useRef(false);
 
@@ -223,11 +242,45 @@ export default function StudioPage() {
       const check = await verifyCertificate(token, content);
       if (check.ok) {
         setSealed({ token, payload: check.payload, fingerprint: check.keyFingerprint });
+        const url = `${location.origin}/verify?c=${encodeURIComponent(token)}`;
+        // QR fits because the token is the URL — scan with a phone to verify there.
+        QRCode.toDataURL(url, { margin: 1, scale: 3 })
+          .then(setQr)
+          .catch(() => setQr(null));
       }
     } finally {
       setSealing(false);
     }
   }
+
+  /** Bank the sealed part and reset every observation surface for the next one. */
+  function startNextPart() {
+    if (!sealed) return;
+    setParts((p) => [
+      ...p,
+      {
+        title: sealed.payload.manifest.work.title,
+        token: sealed.token,
+        human: sealed.payload.score.human,
+        grade: sealed.payload.score.grade,
+        chars: sealed.payload.manifest.work.contentChars ?? 0,
+      },
+    ]);
+    setSealed(null);
+    setQr(null);
+    setTitle("");
+    setContent("");
+    prevLen.current = 0;
+    setPhases(defaultPhases());
+    setAssistOutput(null);
+    resetTracking();
+    sessionStart.current = { at: Date.now(), iso: new Date().toISOString() };
+    setHiddenSeconds(0);
+    setVouchedSeconds(0);
+  }
+
+  const partsLink = () =>
+    `/verify?c=${encodeURIComponent(parts.map((p) => p.token).join("\n"))}`;
 
   async function copy(what: "token" | "link") {
     if (!sealed) return;
@@ -391,6 +444,49 @@ export default function StudioPage() {
               </div>
               <PhaseLedgerEditor phases={phases} onChange={setPhases} flags={flags} />
             </div>
+
+            {parts.length > 0 && (
+              <div className="mt-6 border border-line-strong bg-paper-raised p-4">
+                <p className="doc-label">
+                  Multi-part work · {parts.length} sealed part{parts.length > 1 ? "s" : ""}
+                </p>
+                <ul className="mt-2 divide-y divide-line">
+                  {parts.map((p, i) => (
+                    <li key={i} className="flex items-baseline justify-between py-1.5 text-xs">
+                      <span className="truncate pr-2">
+                        {i + 1}. {p.title}
+                      </span>
+                      <span className="shrink-0 font-mono text-[10px] text-ink-soft">
+                        {p.human}% · {p.grade}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <a
+                    href={partsLink()}
+                    className="border border-ink px-2.5 py-1 font-mono text-[10px] hover:bg-ink hover:text-paper"
+                  >
+                    Verify all together →
+                  </a>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(parts.map((p) => p.token).join("\n"));
+                      setCopied("parts");
+                      setTimeout(() => setCopied(null), 1600);
+                    }}
+                    className="border border-ink px-2.5 py-1 font-mono text-[10px] hover:bg-ink hover:text-paper"
+                  >
+                    {copied === "parts" ? "Copied ✓" : "Copy all tokens"}
+                  </button>
+                </div>
+                <p className="mt-2 text-[10px] leading-relaxed text-ink-faint">
+                  Each part has its own session, evidence and seal — the verifier rolls them up
+                  weighted by size, graded by the weakest part.
+                </p>
+              </div>
+            )}
           </aside>
         </div>
       </main>
@@ -412,10 +508,21 @@ export default function StudioPage() {
             />
 
             <div className="mt-4 border-2 border-ink bg-paper-raised p-4">
-              <p className="doc-label">Certificate token</p>
-              <p className="mt-2 max-h-28 overflow-y-auto break-all font-mono text-[10px] leading-relaxed text-ink-soft">
-                {sealed.token}
-              </p>
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <p className="doc-label">Certificate token</p>
+                  <p className="mt-2 max-h-28 overflow-y-auto break-all font-mono text-[10px] leading-relaxed text-ink-soft">
+                    {sealed.token}
+                  </p>
+                </div>
+                {qr && (
+                  <div className="shrink-0 text-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={qr} alt="QR code to verify on a phone" width={96} height={96} className="border border-line-strong" />
+                    <p className="doc-label mt-1 text-[8px]">Scan to verify</p>
+                  </div>
+                )}
+              </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -437,6 +544,14 @@ export default function StudioPage() {
                 >
                   Open in verifier →
                 </a>
+                <button
+                  type="button"
+                  onClick={startNextPart}
+                  className="border border-ink px-3 py-1.5 font-mono text-xs hover:bg-ink hover:text-paper"
+                  title="Bank this seal and start a fresh part (next slide, next section) with its own tracking session"
+                >
+                  Seal &amp; start next part →
+                </button>
                 <button
                   type="button"
                   onClick={() => setSealed(null)}

@@ -63,3 +63,10 @@ time → 50/50 + grade penalty (done). Remaining attacks, prioritized:
   signature already covers at seal time. Honest no.
 - README gains "The defense stack" table mapping each evasion to its counter,
   plus the stated limit (second-device paraphrasing is undetectable by design).
+- 23:0x — iteration 2: Studio multi-part authoring (Seal & start next part:
+  banks the seal, resets tracker/coverage/phases for the next part; parts panel
+  with combined verify link + copy-all). QR code on every seal for phone
+  verification (the mobile surface: scan -> verify on the phone's browser).
+  Landing page gains the defense-stack section (six crossed-out attacks).
+  Regression: companion stamp + web cross-verify still green (100% / Grade A);
+  55 unit tests; all E2Es passing.
