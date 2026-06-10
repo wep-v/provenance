@@ -107,9 +107,13 @@ loopback ingest endpoint. Load it unpacked in Chrome via `chrome://extensions`;
 for Safari, convert with `xcrun safari-web-extension-converter extension/`
 (see `extension/README.md`).
 
-v2 candidates (deferred, by design): opt-in keystroke counts via Accessibility
-(composition-vs-transcription cadence analysis), per-slide presentation stamps,
-auto-detecting send/post moments.
+Shipped since v1: keystroke cadence analysis in the Studio (composition vs
+transcription), per-part sealing for decks and multi-section works ("Seal &
+start next part" + roll-up verification), send-moment nudges in the Companion
+(a sizable copy from a creation app offers the stamp), QR codes on every seal
+for phone-side verification, and Studio↔Companion orchestration (vouched
+coverage + ambient evidence). Still deferred: OS-level keystroke cadence in
+the Companion (needs Accessibility — opt-in only, by design).
 
 ## Development
 
