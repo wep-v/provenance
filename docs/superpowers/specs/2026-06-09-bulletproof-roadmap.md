@@ -76,3 +76,10 @@ time → 50/50 + grade penalty (done). Remaining attacks, prioritized:
   UX). Legacy pre-coverage tokens now report unsupported-version instead of
   the misleading "Score forged". Visual QA sweep: landing w/ defense stack,
   /format, and phone-size verify (QR-scan landing path) all clean. 56 tests.
+- 23:4x — iteration 3: fuzz suite (500+ adversarial mutations — substitutions,
+  truncations, extensions, garbage, signature swaps between valid tokens —
+  zero false verifications) and a standalone CLI reference verifier
+  (npm run build:cli -> node bin/provenance.cjs verify <token>) so PRV1 can be
+  checked without trusting the website. npm audit: 2 moderate findings are
+  Next.js-pinned postcss (build-time stringifier, not in our threat path) —
+  documented, fix ships upstream.

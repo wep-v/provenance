@@ -54,7 +54,7 @@ Each known evasion leaves a visible mark instead of a clean stamp:
 | Stamp someone else's finished work | `contentChars` is sealed; verifiers see what share of the artifact was witnessed arriving and warn under 50% |
 | Hide AI parts inside a blended work | Multi-part verification: one seal per slide/part, roll-up weighted by size, grade set by the weakest part |
 | Inflate the score, ratio, or grade | Verifiers recompute everything from the sealed manifest; any mismatch rejects |
-| "Trust this site" | The full format is specified at `/format` — anyone can build an independent verifier |
+| "Trust this site" | The full format is specified at `/format`, and a standalone CLI reference verifier ships in-repo: `npm run build:cli && node bin/provenance.cjs verify <token>` |
 
 What no self-attestation system can stop: a second device (read AI output on a
 phone, compose from it). Cadence analysis makes verbatim retyping visible, but a
