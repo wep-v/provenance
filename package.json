@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
-    "build:cli": "esbuild tools/cli.ts --bundle --platform=node --format=cjs --outfile=bin/provenance.cjs"
+    "build:cli": "esbuild tools/cli.ts --bundle --platform=node --format=cjs --outfile=bin/provenance.cjs",
+    "e2e:web": "node e2e/web.e2e.mjs",
+    "e2e:companion": "cd companion && npm run build >/dev/null && cd .. && node e2e/companion.e2e.mjs"
   },
   "dependencies": {
     "next": "16.2.9",

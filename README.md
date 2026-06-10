@@ -120,7 +120,9 @@ the Companion (needs Accessibility — opt-in only, by design).
 ```bash
 npm install
 npm run dev    # http://localhost:3000
-npm test       # core library: scoring, signing, tamper detection
+npm test           # core library: scoring, signing, tamper detection, fuzzing
+npm run e2e:web    # browser gauntlet against a running server (10 checks total
+npm run e2e:companion  #   across both, incl. the quit-and-relaunch evasion)
 npm run build
 ```
 

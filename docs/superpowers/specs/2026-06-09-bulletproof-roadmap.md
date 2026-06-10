@@ -96,3 +96,8 @@ time → 50/50 + grade penalty (done). Remaining attacks, prioritized:
   unnamed kind <select> (critical), --ink-faint contrast raised to >=4.5:1
   (web + companion panel), <main> landmark + sr-only h1 where missing.
   Re-audit: 0 violations on /, /studio, /verify, /format. 60 tests green.
+- 00:4x — iteration 7: codified the ad-hoc E2E scenarios into repeatable
+  gauntlets — npm run e2e:web (6 checks: round-trip, tamper, coverage
+  degradation, cadence flag, multi-part roll-up) and npm run e2e:companion
+  (4 checks: extension ingest, web cross-verify, quit-relaunch gap, grade
+  degradation). Both pass: 10/10.
