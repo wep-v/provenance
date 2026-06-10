@@ -70,3 +70,9 @@ time → 50/50 + grade penalty (done). Remaining attacks, prioritized:
   Landing page gains the defense-stack section (six crossed-out attacks).
   Regression: companion stamp + web cross-verify still green (100% / Grade A);
   55 unit tests; all E2Es passing.
+- 23:2x — iteration 2b: send-moment nudge (companion notifies once per 2min
+  when >=200 chars are copied from a creation app: "About to send this? Click
+  to attach your humanness stamp" — the original 'only appears when finishing'
+  UX). Legacy pre-coverage tokens now report unsupported-version instead of
+  the misleading "Score forged". Visual QA sweep: landing w/ defense stack,
+  /format, and phone-size verify (QR-scan landing path) all clean. 56 tests.

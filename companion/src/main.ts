@@ -4,6 +4,7 @@ import {
   clipboard,
   ipcMain,
   nativeImage,
+  Notification,
   powerMonitor,
   shell,
   Tray,
@@ -53,6 +54,28 @@ let frontApp = "";
 let lastClipboard = "";
 let suppressNextClipboard = false;
 let lastExtensionBeat = 0;
+let lastStampNudge = 0;
+
+/** The share moment: a sizable copy from a creation tool usually means the
+ * work is about to be sent. Surface once, quietly — never block. */
+const NUDGE_MIN_CHARS = 200;
+const NUDGE_COOLDOWN_MS = 120_000;
+
+function maybeNudgeStamp(appName: string, chars: number) {
+  if (chars < NUDGE_MIN_CHARS) return;
+  if (Date.now() - lastStampNudge < NUDGE_COOLDOWN_MS) return;
+  if (!Notification.isSupported()) return;
+  lastStampNudge = Date.now();
+  const note = new Notification({
+    title: "About to send this?",
+    body: `${chars.toLocaleString()} characters copied from ${appName}. Click to attach your humanness stamp.`,
+    silent: true,
+  });
+  note.on("click", () => {
+    if (panel && !panel.isVisible()) togglePanel();
+  });
+  note.show();
+}
 
 /* ------------------------------------------------ session persistence
  * The ledger survives restarts on purpose: quitting the companion mid-
@@ -130,12 +153,14 @@ function startPollers() {
       return;
     }
     if (text.trim().length === 0) return;
+    const source = categorize(frontApp);
     ledger = addCopy(ledger, {
-      source: categorize(frontApp),
+      source,
       app: frontApp || "Unknown",
       chars: text.length,
       at: new Date().toISOString(),
     });
+    if (source === "creation") maybeNudgeStamp(frontApp, text.length);
     persistSession();
     pushState();
   }, CLIP_POLL_MS);

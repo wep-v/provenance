@@ -220,6 +220,21 @@ export async function verifyCertificate(
     };
   }
 
+  // Certificates sealed before coverage/grades lack the newer score fields;
+  // give them an honest "old format" answer instead of "forged".
+  if (
+    typeof payload.score.declaredHuman !== "number" ||
+    typeof payload.score.coverageRatio !== "number" ||
+    !payload.score.grade
+  ) {
+    return {
+      ok: false,
+      reason: "unsupported-version",
+      detail:
+        "This certificate was sealed by an earlier pre-release format without coverage accounting. Ask the sender to re-seal the work.",
+    };
+  }
+
   // 2. The sealed score must equal what the manifest actually computes —
   //    a signer can't claim a higher human share, a better coverage ratio,
   //    or a stronger grade than its own declarations and evidence support.
