@@ -117,6 +117,7 @@
       <div><span class="doc-label">Browser ext</span><div class="v" id="s-ext">—</div></div>
     </div>
     <p id="gap-warn" style="display:none" class="hint"></p>
+    <p id="tier-hint" style="display:none" class="hint"></p>
   </section>
 
   <section>
@@ -139,8 +140,11 @@
   </section>
 
   <footer>
-    <button id="reset">Reset session</button>
-    <p class="fine">Observes frontmost app &amp; clipboard only. No keystrokes, no content leaves this Mac until you stamp.</p>
+    <span>
+      <button id="reset">Reset session</button>
+      <button id="purge" style="border:0;background:none;font-size:10px;color:var(--human-deep);text-decoration:underline;cursor:pointer;margin-left:8px">Erase all tracked data</button>
+    </span>
+    <p class="fine">Sealed work's old detail is auto-folded into anonymous totals (adaptive horizon). Unsealed work is never pruned. Nothing leaves this Mac until you stamp.</p>
   </footer>
 
 <script src="./renderer.js"></script>

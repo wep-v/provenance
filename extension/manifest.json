@@ -38,7 +38,7 @@
         "*://*.substack.com/*",
         "*://medium.com/*"
       ],
-      "js": ["classifier.js", "content.js"],
+      "js": ["classifier.js", "intent.js", "content.js"],
       "run_at": "document_idle"
     }
   ],

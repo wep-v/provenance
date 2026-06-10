@@ -48,7 +48,10 @@ alg       = Ed25519 (preferred) or ECDSA P-256/SHA-256 ("ES256")`}
       typing?:   { samples, medianGapMs, burstiness,
                    longPausesPer100, backspaceRatio, verdict },
       ambient?:  { source, aiSeconds, creationSeconds,
-                   otherSeconds, aiCopiedChars }
+                   otherSeconds, aiCopiedChars },
+      aiInteraction?: { askPrompts, generatePrompts, refinePrompts,
+                        promptChars, pastedIntoAiChars, aiTextIntoWork },
+      sensors?:  ["studio" | "companion" | "extension" | "extension.deep", ...]
     }
   },
   score: { human, ai, tier, declaredHuman, coverageRatio, grade },
@@ -73,7 +76,11 @@ ratio    = observedSeconds / (observedSeconds + unobservedSeconds)   // 0 if no 
 human    = round( ratio·declared + (1−ratio)·50 )                    // unobserved = 50/50
 grade    = A if coverage && ratio ≥ 0.9
            B if coverage && ratio ≥ 0.3
-           C otherwise`}
+           C otherwise
+// then the transparency cap, from sensors[]:
+//   deep observation ("studio" or "extension.deep") — A reachable
+//   standard sensors only                           — capped at B
+//   no sensors                                      — C`}
         </pre>
         <p className="mt-3">
           Tiers by adjusted human share: 95–100 Handmade · 75–94 Human-led · 40–74

@@ -1,5 +1,6 @@
 const runtime = typeof chrome !== "undefined" ? chrome : browser;
-runtime.storage.local.get(["companionUp", "lastRelay"]).then(({ companionUp, lastRelay }) => {
+
+runtime.storage.local.get(["companionUp", "lastRelay", "deepMode"]).then(({ companionUp, lastRelay, deepMode }) => {
   const el = document.getElementById("status");
   const fresh = lastRelay && Date.now() - lastRelay < 30000;
   if (companionUp && fresh) {
@@ -11,4 +12,9 @@ runtime.storage.local.get(["companionUp", "lastRelay"]).then(({ companionUp, las
   } else {
     el.textContent = "idle — no classified site active";
   }
+  document.getElementById("deep").checked = Boolean(deepMode);
+});
+
+document.getElementById("deep").addEventListener("change", (e) => {
+  runtime.storage.local.set({ deepMode: e.target.checked });
 });

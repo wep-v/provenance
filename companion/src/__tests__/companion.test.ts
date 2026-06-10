@@ -86,6 +86,14 @@ describe("inference", () => {
       aiCopiedChars: 0,
       humanCopiedChars: 0,
       aiCopyEvents: 0,
+      observedSeconds: 600,
+      unobservedSeconds: 0,
+      askPrompts: 0,
+      generatePrompts: 0,
+      refinePrompts: 0,
+      promptChars: 0,
+      pastedIntoAiChars: 0,
+      aiTextIntoWork: 0,
       ...patch,
     };
   }
@@ -106,16 +114,40 @@ describe("inference", () => {
     expect(phases.refinement.level).toBe(1);
   });
 
-  it("heavy AI time without imports reads as research + drafting collaboration", () => {
+  it("AI time alone NEVER moves drafting — research-heavy use is research", () => {
+    // The same hour on Claude reading vs. generating must not look alike:
+    // without text flow or generation intent, time is research, not drafting.
     const phases = inferPhases(summaryWith({ aiTimeShare: 0.4, aiSeconds: 240 }));
-    expect(phases.drafting.level).toBe(2);
+    expect(phases.drafting.level).toBe(0);
     expect(phases.research.level).toBe(2);
   });
 
-  it("light AI time reads as consultation", () => {
+  it("light AI time reads as research consultation only", () => {
     const phases = inferPhases(summaryWith({ aiTimeShare: 0.1, aiSeconds: 60 }));
-    expect(phases.drafting.level).toBe(1);
+    expect(phases.drafting.level).toBe(0);
     expect(phases.research.level).toBe(1);
+  });
+
+  it("asking-shaped prompts move research, not drafting", () => {
+    const phases = inferPhases(summaryWith({ askPrompts: 6, promptChars: 800 }));
+    expect(phases.research.level).toBe(2);
+    expect(phases.drafting.level).toBe(0);
+  });
+
+  it("generation-shaped prompts move drafting even before any copy-out", () => {
+    const phases = inferPhases(summaryWith({ generatePrompts: 2, promptChars: 150 }));
+    expect(phases.drafting.level).toBe(2);
+  });
+
+  it("a confirmed AI-text-into-work correlation reads as delegated drafting", () => {
+    const phases = inferPhases(summaryWith({ aiTextIntoWork: 1, aiCopiedChars: 900 }));
+    expect(phases.drafting.level).toBe(3);
+  });
+
+  it("pasting one's own text into the AI reads as refinement", () => {
+    const phases = inferPhases(summaryWith({ pastedIntoAiChars: 600, refinePrompts: 1 }));
+    expect(phases.refinement.level).toBe(2);
+    expect(phases.drafting.level).toBe(0);
   });
 
   it("more AI involvement never raises the human score", () => {
@@ -145,6 +177,28 @@ describe("evidence mapping", () => {
       startedAt: "2026-06-09T00:00:00Z",
       observedSeconds: 400,
       unobservedSeconds: 80,
+    });
+    expect(ev.sensors).toEqual(["companion"]);
+    expect(ev.aiInteraction).toBeUndefined(); // no deep signals observed
+  });
+
+  it("includes the interaction shape and sensors when deep signals exist", () => {
+    let l = emptyLedger("t");
+    l = addObserved(l, 100);
+    l = { ...l, pastedIntoAiChars: 300, aiTextIntoWork: [{ chars: 900, at: "t1" }] };
+    l.prompts = [
+      { intent: "ask", chars: 60, at: "t0" },
+      { intent: "generate", chars: 40, at: "t1" },
+    ];
+    const ev = toEvidence(l, summarize(l), ["companion", "extension", "extension.deep"]);
+    expect(ev.sensors).toEqual(["companion", "extension", "extension.deep"]);
+    expect(ev.aiInteraction).toEqual({
+      askPrompts: 1,
+      generatePrompts: 1,
+      refinePrompts: 0,
+      promptChars: 100,
+      pastedIntoAiChars: 300,
+      aiTextIntoWork: 1,
     });
   });
 });

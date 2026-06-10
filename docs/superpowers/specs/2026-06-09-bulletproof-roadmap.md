@@ -101,3 +101,16 @@ time → 50/50 + grade penalty (done). Remaining attacks, prioritized:
   degradation, cadence flag, multi-part roll-up) and npm run e2e:companion
   (4 checks: extension ingest, web cross-verify, quit-relaunch gap, grade
   degradation). Both pass: 10/10.
+- 09:1x (post-loop, user-directed) — DEEP OBSERVATION + TIERED TRUST + RETENTION:
+  (1) Extension deep mode (opt-in toggle): prompt intent classified locally
+  (ask/generate/refine — text never leaves the page), paste-ins to AI,
+  copy->paste correlation confirming AI text entering the work. (2) Inference
+  v2: AI time alone never moves Drafting (fixes research-use mislabeling);
+  generation prompts and confirmed text-flow do. (3) Cadence demoted: rhythm
+  alone describes, warning requires corroboration. (4) Transparency-capped
+  grades: Grade A requires deep observation; standard sensors cap at B; sealed
+  sensors list shown on certificates. (5) Privacy retention engine: adaptive
+  horizon (2x longest project span, 14-180d), folds sealed-and-aged detail
+  into anonymous totals, never deletes unsealed work's evidence, plus an
+  instant full purge. E2E on real claude.ai + medium.com: 62% human at Grade A
+  with confirmed AI-text-into-work. 81 unit tests; both gauntlets 10/10.

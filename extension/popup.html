@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <style>
   body {
-    width: 260px; margin: 0; padding: 14px 16px;
+    width: 280px; margin: 0; padding: 14px 16px;
     background: #f5f0e4; color: #1d1a13; border: 2px solid #1d1a13;
     font: 12px/1.5 -apple-system, "Helvetica Neue", sans-serif;
   }
@@ -14,15 +14,30 @@
   .ok { color: #832c10; }
   .down { color: #36506b; }
   p { color: #5e5747; font-size: 11px; }
+  .deep { margin-top: 12px; border-top: 1px solid #b5a988; padding-top: 10px; }
+  .deep label { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+  .deep input { margin-top: 2px; }
+  .deep b { font-size: 12px; }
 </style>
 </head>
 <body>
   <h1>Provenance</h1>
   <div class="label" style="margin-top:8px">Companion link</div>
   <div id="status">checking…</div>
-  <p>This extension watches which classified sites are active (AI tools vs. writing tools)
-  and what you copy from them, and relays it to the Provenance Companion on this Mac.
-  Nothing is sent anywhere else.</p>
+  <p>Base mode watches which classified sites are active and what you copy from
+  them, relayed only to the companion on this Mac.</p>
+
+  <div class="deep">
+    <label>
+      <input type="checkbox" id="deep" />
+      <span><b>Deep observation</b><br />
+      Classify <i>how</i> you use AI sites: prompt intent (asking vs. generating
+      vs. refining), text you paste into AI, and pastes into your documents.
+      Prompts are classified on the page and discarded — only the category and
+      size are recorded. Deeper observation makes your certificates carry more
+      weight.</span>
+    </label>
+  </div>
 </body>
 <script src="popup.js"></script>
 </html>

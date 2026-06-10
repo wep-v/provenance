@@ -147,7 +147,27 @@ export function CertificateView({
         {/* Evidence */}
         {ev && (
           <div className="mt-8">
-            <p className="doc-label mb-3">Observed evidence</p>
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <p className="doc-label">Observed evidence</p>
+              {ev.sensors && ev.sensors.length > 0 && (
+                <p className="font-mono text-[10px] text-ink-soft">
+                  OBSERVED BY:{" "}
+                  {ev.sensors
+                    .map(
+                      (s) =>
+                        ((
+                          {
+                            studio: "STUDIO",
+                            companion: "COMPANION",
+                            extension: "EXTENSION",
+                            "extension.deep": "EXTENSION (DEEP)",
+                          }
+                        )[s] ?? s.toUpperCase()),
+                    )
+                    .join(" · ")}
+                </p>
+              )}
+            </div>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-5">
               {[
                 ["Typed", ev.typedChars.toLocaleString() + " ch"],
@@ -186,6 +206,32 @@ export function CertificateView({
                 )}
               </p>
             )}
+            {ev.aiInteraction && (
+              <p className="mt-4 border-l-2 border-line-strong px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                <span className="doc-label text-[10px]">AI interaction (deep observation) · </span>
+                {ev.aiInteraction.askPrompts + ev.aiInteraction.generatePrompts + ev.aiInteraction.refinePrompts}{" "}
+                prompts — {ev.aiInteraction.askPrompts} asking, {ev.aiInteraction.generatePrompts}{" "}
+                generating, {ev.aiInteraction.refinePrompts} refining ·{" "}
+                {ev.aiInteraction.pastedIntoAiChars.toLocaleString()} ch of the creator&rsquo;s
+                text into AI · {ev.aiInteraction.aiTextIntoWork} AI copy
+                {ev.aiInteraction.aiTextIntoWork === 1 ? "" : "ies"} matched into the work.
+                {ev.aiInteraction.aiTextIntoWork > 0 &&
+                  manifest.phases.drafting.applicable &&
+                  manifest.phases.drafting.level < 2 && (
+                    <span className="mt-1 block font-semibold text-machine-deep">
+                      ⚠ AI text was confirmed entering the work, but Drafting is declared{" "}
+                      {manifest.phases.drafting.level === 0 ? "fully human" : "consulted only"}.
+                    </span>
+                  )}
+                {ev.aiInteraction.askPrompts > 0 &&
+                  ev.aiInteraction.generatePrompts === 0 &&
+                  ev.aiInteraction.aiTextIntoWork === 0 && (
+                    <span className="mt-1 block text-human-deep">
+                      Interaction shape is consistent with research use — asking, not generating.
+                    </span>
+                  )}
+              </p>
+            )}
             {ev.ambient && (
               <p className="mt-4 border-l-2 border-line-strong px-3 py-2 text-xs leading-relaxed text-ink-soft">
                 <span className="doc-label text-[10px]">Ambient (companion) · </span>
@@ -217,14 +263,30 @@ export function CertificateView({
                   ({ev.typing.samples} keys · {ev.typing.longPausesPer100}/100 pauses ·{" "}
                   {Math.round(ev.typing.backspaceRatio * 100)}% corrections)
                 </span>
-                {ev.typing.verdict === "transcription" &&
-                  manifest.phases.drafting.applicable &&
-                  manifest.phases.drafting.level === 0 && (
-                    <span className="mt-1 block font-semibold">
-                      ⚠ Drafting is declared fully human, but the rhythm is consistent with
-                      retyping text from elsewhere. Judge the claim accordingly.
-                    </span>
-                  )}
+                {(() => {
+                  // Rhythm alone never accuses — fast fluent typists exist.
+                  // The warning requires an independent corroborating signal.
+                  const corroborated =
+                    (ev.ambient && ev.ambient.aiSeconds > 60) ||
+                    (ev.aiInteraction &&
+                      (ev.aiInteraction.generatePrompts > 0 || ev.aiInteraction.aiTextIntoWork > 0)) ||
+                    (authorship !== null && authorship < 0.5);
+                  return ev.typing!.verdict === "transcription" &&
+                    manifest.phases.drafting.applicable &&
+                    manifest.phases.drafting.level === 0 ? (
+                    corroborated ? (
+                      <span className="mt-1 block font-semibold">
+                        ⚠ Steady rhythm plus corroborating AI signals in this session — the
+                        fully-human Drafting claim deserves scrutiny.
+                      </span>
+                    ) : (
+                      <span className="mt-1 block text-ink-faint">
+                        Rhythm alone is not evidence of copying — fluent writers type steadily.
+                        No corroborating AI signal was observed this session.
+                      </span>
+                    )
+                  ) : null;
+                })()}
               </p>
             )}
           </div>

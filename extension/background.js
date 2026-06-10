@@ -7,8 +7,10 @@
 const ENDPOINT = "http://127.0.0.1:48217/event";
 const runtime = typeof chrome !== "undefined" ? chrome : browser;
 
+const RELAYED = new Set(["heartbeat", "copy", "prompt", "paste-in-ai", "paste-in"]);
+
 runtime.runtime.onMessage.addListener((message) => {
-  if (!message || (message.type !== "heartbeat" && message.type !== "copy")) return;
+  if (!message || !RELAYED.has(message.type)) return;
   fetch(ENDPOINT, {
     method: "POST",
     headers: { "content-type": "application/json" },

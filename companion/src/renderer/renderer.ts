@@ -16,6 +16,7 @@ interface State {
   score: Score;
   frontApp: string;
   extensionConnected: boolean;
+  extensionDeep: boolean;
 }
 
 declare global {
@@ -23,6 +24,7 @@ declare global {
     companion: {
       getState(): Promise<State>;
       reset(): Promise<State>;
+      purge(): Promise<State>;
       sealClipboard(args: {
         title: string;
         kind: string;
@@ -84,7 +86,9 @@ function scoreFor(
   const total = summary.observedSeconds + summary.unobservedSeconds;
   const ratio = total <= 0 ? 0 : summary.observedSeconds / total;
   const human = Math.round(ratio * declared + (1 - ratio) * 50);
-  const grade = ratio >= 0.9 ? "A" : ratio >= 0.3 ? "B" : "C";
+  let grade = ratio >= 0.9 ? "A" : ratio >= 0.3 ? "B" : "C";
+  // Transparency cap: Grade A needs deep observation (extension deep mode).
+  if (grade === "A" && !latest?.extensionDeep) grade = "B";
   return { human, declared, ratio, grade };
 }
 
@@ -115,6 +119,15 @@ function render(state: State) {
   $("s-unobs").textContent = fmtMin(state.summary.unobservedSeconds);
   $("s-grade").textContent = grade;
   $("s-ext").textContent = state.extensionConnected ? "✓ live" : "not seen";
+  const tierHint = $("tier-hint");
+  if (ratio >= 0.9 && !state.extensionDeep) {
+    tierHint.style.display = "block";
+    tierHint.textContent =
+      "Grade A requires full transparency — enable Deep observation in the browser extension popup.";
+  } else {
+    tierHint.style.display = "none";
+  }
+
   const warn = $("gap-warn");
   if (state.summary.unobservedSeconds >= 1) {
     warn.style.display = "block";
@@ -203,6 +216,10 @@ $("stamp").addEventListener("click", stamp);
 $("reset").addEventListener("click", async () => {
   touched.clear();
   render(await window.companion.reset());
+});
+$("purge").addEventListener("click", async () => {
+  touched.clear();
+  render(await window.companion.purge());
 });
 
 window.companion.onState(render);

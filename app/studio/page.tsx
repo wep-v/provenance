@@ -66,7 +66,7 @@ export default function StudioPage() {
   const pendingPaste = useRef(false);
 
   // Orchestration: merge the ambient tracker's view of this machine, if running.
-  const { linked: companionLinked, linkedRef, ambient } = useCompanionLink();
+  const { linked: companionLinked, linkedRef, ambient, extensionDeep } = useCompanionLink();
 
   // Coverage: the Studio witnesses the session while its tab is visible.
   // Time away from the tab is unobserved (scored 50/50) — unless the
@@ -107,12 +107,16 @@ export default function StudioPage() {
 
   const score = useMemo(() => {
     try {
-      return computeSealedScore(phases, { ...evidence, coverage: currentCoverage() });
+      return computeSealedScore(phases, {
+        ...evidence,
+        coverage: currentCoverage(),
+        sensors: ["studio", ...(companionLinked ? ["companion"] : [])],
+      });
     } catch {
       return null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phases, evidence, hiddenSeconds]);
+  }, [phases, evidence, hiddenSeconds, companionLinked]);
 
   const flags = useMemo<HonestyFlag[]>(() => {
     const out: HonestyFlag[] = [];
@@ -231,6 +235,11 @@ export default function StudioPage() {
           ...evidence,
           coverage: currentCoverage(),
           typing: getTyping(),
+          sensors: [
+            "studio",
+            ...(companionLinked ? ["companion"] : []),
+            ...(extensionDeep ? ["extension.deep"] : []),
+          ],
           ...(companionLinked ||
           ambient.aiSeconds + ambient.creationSeconds + ambient.otherSeconds > 0
             ? { ambient: { source: "companion" as const, ...ambient } }

@@ -63,12 +63,27 @@ export function computeScore(phases: PhaseDeclarations): Score {
 }
 
 /**
+ * Observation depth from the sealed sensor list. Deep observation (the
+ * Studio's full-page view, or the companion plus the extension's opt-in
+ * deep mode) is what the top attestation grade requires: less transparency
+ * caps the grade, by design — receivers should know how deeply the session
+ * could be seen, not just how much of it was watched.
+ */
+export function observationDepth(sensors?: string[]): "deep" | "standard" | "none" {
+  if (!sensors || sensors.length === 0) return "none";
+  if (sensors.includes("studio") || sensors.includes("extension.deep")) return "deep";
+  return "standard";
+}
+
+/**
  * The score that gets sealed: the declared score weighted by how much of the
  * session was actually observed, with unobserved time scored as 50/50.
  *
  *   human = coverage·declared + (1 − coverage)·50
  *
- * No coverage record at all means declaration-only: full pull to 50, Grade C.
+ * Grade: coverage sets it (≥0.9 A, ≥0.3 B), then transparency caps it —
+ * standard observation tops out at B, no sensors at C. No coverage record at
+ * all means declaration-only: full pull to 50, Grade C.
  */
 export function computeSealedScore(
   phases: PhaseDeclarations,
@@ -82,7 +97,10 @@ export function computeSealedScore(
     ratio = total <= 0 ? 0 : clamp(cov.observedSeconds / total, 0, 1);
   }
   const human = clamp(Math.round(ratio * declared.human + (1 - ratio) * 50), 0, 100);
-  const grade: AttestationGrade = cov && ratio >= 0.9 ? "A" : cov && ratio >= 0.3 ? "B" : "C";
+  let grade: AttestationGrade = cov && ratio >= 0.9 ? "A" : cov && ratio >= 0.3 ? "B" : "C";
+  const depth = observationDepth(evidence?.sensors);
+  if (depth === "standard" && grade === "A") grade = "B";
+  if (depth === "none") grade = "C";
   return {
     human,
     ai: 100 - human,

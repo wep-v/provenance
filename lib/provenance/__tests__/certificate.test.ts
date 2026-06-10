@@ -31,6 +31,7 @@ async function makeManifest(content: string): Promise<Manifest> {
         observedSeconds: 720,
         unobservedSeconds: 0,
       },
+      sensors: ["studio"],
     },
   };
 }

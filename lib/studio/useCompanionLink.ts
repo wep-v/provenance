@@ -27,6 +27,7 @@ export interface AmbientDelta {
  */
 export function useCompanionLink() {
   const [linked, setLinked] = useState(false);
+  const [extensionDeep, setExtensionDeep] = useState(false);
   const [ambient, setAmbient] = useState<AmbientDelta>({
     aiSeconds: 0,
     creationSeconds: 0,
@@ -41,8 +42,13 @@ export function useCompanionLink() {
     async function poll() {
       try {
         const res = await fetch(COMPANION_STATE_URL, { signal: AbortSignal.timeout(1500) });
-        const data = (await res.json()) as { ok: boolean; summary: CompanionSummary };
+        const data = (await res.json()) as {
+          ok: boolean;
+          summary: CompanionSummary;
+          extensionDeep?: boolean;
+        };
         if (stopped || !data.ok) return;
+        setExtensionDeep(Boolean(data.extensionDeep));
         if (!baseline.current) baseline.current = data.summary;
         const b = baseline.current;
         const s = data.summary;
@@ -72,5 +78,5 @@ export function useCompanionLink() {
     };
   }, []);
 
-  return { linked, linkedRef, ambient };
+  return { linked, linkedRef, ambient, extensionDeep };
 }

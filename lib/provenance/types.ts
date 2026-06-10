@@ -102,13 +102,37 @@ export interface Evidence {
     otherSeconds: number;
     aiCopiedChars: number;
   };
+  /**
+   * The *shape* of AI interaction under deep observation (opt-in): prompt
+   * intents are classified locally on the page — categories and sizes only,
+   * never the text. Separates "asked the AI questions" from "had it write".
+   */
+  aiInteraction?: {
+    askPrompts: number;
+    generatePrompts: number;
+    refinePrompts: number;
+    promptChars: number;
+    /** Chars of the creator's own text pasted INTO AI tools (refinement use). */
+    pastedIntoAiChars: number;
+    /** Copies out of AI sites that reappeared as pastes into creation tools
+     * (size+time matched) — AI text confirmed entering the work. */
+    aiTextIntoWork: number;
+  };
+  /** Which observation surfaces produced this evidence (consent tier). */
+  sensors?: string[];
 }
 
 export type AttestationGrade = "A" | "B" | "C";
 
 export const GRADE_META: Record<AttestationGrade, { label: string; description: string }> = {
-  A: { label: "Grade A", description: "Continuously observed — ≥90% of the session witnessed" },
-  B: { label: "Grade B", description: "Partially observed — gaps scored as 50/50 human/AI" },
+  A: {
+    label: "Grade A",
+    description: "Continuously and deeply observed — ≥90% witnessed under full transparency",
+  },
+  B: {
+    label: "Grade B",
+    description: "Partially observed, or observed without deep transparency — gaps scored 50/50",
+  },
   C: { label: "Grade C", description: "Declaration only — little or no observation" },
 };
 

@@ -29,6 +29,7 @@ import { categorize, isBrowser, type AppCategory } from "./registry";
 import {
   addCopy,
   addObserved,
+  addPrompt,
   addTime,
   addUnobserved,
   emptyLedger,
@@ -36,6 +37,7 @@ import {
   type SessionLedger,
 } from "./ledger";
 import { inferPhases, toEvidence } from "./inference";
+import { adaptiveHorizonDays, pruneLedger, type StampRecord } from "./retention";
 
 const execAsync = promisify(exec);
 
@@ -54,7 +56,27 @@ let frontApp = "";
 let lastClipboard = "";
 let suppressNextClipboard = false;
 let lastExtensionBeat = 0;
+let extensionDeepSeen = false;
+/** Most recent AI-sourced copy (clipboard or extension) — correlation target. */
+let lastAiCopy: { chars: number; at: number } | null = null;
 let lastStampNudge = 0;
+
+/** A paste matching a recent AI copy-out in size and time is AI text
+ * confirmed entering the work — the strongest drafting signal we have. */
+const CORRELATE_WINDOW_MS = 90_000;
+
+function correlatesWithAiCopy(chars: number): boolean {
+  if (!lastAiCopy) return false;
+  if (Date.now() - lastAiCopy.at > CORRELATE_WINDOW_MS) return false;
+  return Math.abs(chars - lastAiCopy.chars) <= Math.max(20, lastAiCopy.chars * 0.1);
+}
+
+function activeSensors(): string[] {
+  const sensors = ["companion"];
+  if (Date.now() - lastExtensionBeat < 6000) sensors.push("extension");
+  if (extensionDeepSeen) sensors.push("extension.deep");
+  return sensors;
+}
 
 /** The share moment: a sizable copy from a creation tool usually means the
  * work is about to be sent. Surface once, quietly — never block. */
@@ -110,6 +132,42 @@ function restoreSession() {
   }
 }
 
+/* ------------------------------------------------ privacy retention
+ * Behavioral detail that already fed a sealed work is folded into anonymous
+ * aggregates once it ages past an adaptive horizon (2x the longest observed
+ * project span). Detail for unsealed work is never deleted. */
+
+function stampsFile() {
+  return join(app.getPath("userData"), "stamps.json");
+}
+
+function readStamps(): StampRecord[] {
+  try {
+    return JSON.parse(readFileSync(stampsFile(), "utf8")) as StampRecord[];
+  } catch {
+    return [];
+  }
+}
+
+function recordStamp() {
+  const stamps = readStamps();
+  stamps.push({ at: new Date().toISOString(), sessionStartedAt: ledger.startedAt });
+  try {
+    writeFileSync(stampsFile(), JSON.stringify(stamps.slice(-200)));
+  } catch {
+    // Non-fatal: retention falls back to the minimum horizon.
+  }
+}
+
+function runRetention() {
+  const stamps = readStamps();
+  const lastSeal = stamps.length ? stamps[stamps.length - 1].at : null;
+  const before = ledger.copies.length + ledger.prompts.length + ledger.aiTextIntoWork.length;
+  ledger = pruneLedger(ledger, Date.now(), lastSeal, adaptiveHorizonDays(stamps));
+  const after = ledger.copies.length + ledger.prompts.length + ledger.aiTextIntoWork.length;
+  if (after < before) persistSession();
+}
+
 /* ------------------------------------------------ observation */
 
 async function readFrontmostApp(): Promise<string> {
@@ -160,6 +218,7 @@ function startPollers() {
       chars: text.length,
       at: new Date().toISOString(),
     });
+    if (source === "ai") lastAiCopy = { chars: text.length, at: Date.now() };
     if (source === "creation") maybeNudgeStamp(frontApp, text.length);
     persistSession();
     pushState();
@@ -171,7 +230,7 @@ function startPollers() {
 function currentState() {
   const summary = summarize(ledger);
   const phases = inferPhases(summary);
-  const score = computeSealedScore(phases, toEvidence(ledger, summary));
+  const score = computeSealedScore(phases, toEvidence(ledger, summary, activeSensors()));
   return {
     ledger,
     summary,
@@ -180,6 +239,7 @@ function currentState() {
     frontApp,
     verifyBase: VERIFY_BASE,
     extensionConnected: Date.now() - lastExtensionBeat < 6000,
+    extensionDeep: extensionDeepSeen,
   };
 }
 
@@ -260,7 +320,10 @@ function togglePanel() {
 
 type ExtensionEvent =
   | { type: "heartbeat"; category: AppCategory; seconds: number }
-  | { type: "copy"; category: AppCategory; site: string; chars: number };
+  | { type: "copy"; category: AppCategory; site: string; chars: number }
+  | { type: "prompt"; intent: "ask" | "generate" | "refine"; chars: number }
+  | { type: "paste-in-ai"; chars: number }
+  | { type: "paste-in"; site: string; chars: number };
 
 function startIngestServer() {
   const server = createServer((req, res) => {
@@ -274,9 +337,15 @@ function startIngestServer() {
     // the orchestration link between the web surface and the desktop shadow.
     if (req.method === "GET" && req.url === "/state") {
       const summary = summarize(ledger);
-      res
-        .writeHead(200, { "content-type": "application/json" })
-        .end(JSON.stringify({ ok: true, summary, startedAt: ledger.startedAt }));
+      res.writeHead(200, { "content-type": "application/json" }).end(
+        JSON.stringify({
+          ok: true,
+          summary,
+          startedAt: ledger.startedAt,
+          extensionConnected: Date.now() - lastExtensionBeat < 6000,
+          extensionDeep: extensionDeepSeen,
+        }),
+      );
       return;
     }
     if (req.method !== "POST" || req.url !== "/event") {
@@ -300,6 +369,31 @@ function startIngestServer() {
             chars: event.chars,
             at: new Date().toISOString(),
           });
+          if (event.category === "ai") lastAiCopy = { chars: event.chars, at: Date.now() };
+          persistSession();
+        } else if (event.type === "prompt") {
+          extensionDeepSeen = true;
+          ledger = addPrompt(ledger, {
+            intent: event.intent,
+            chars: event.chars,
+            at: new Date().toISOString(),
+          });
+          persistSession();
+        } else if (event.type === "paste-in-ai" && event.chars > 0) {
+          extensionDeepSeen = true;
+          ledger = { ...ledger, pastedIntoAiChars: ledger.pastedIntoAiChars + event.chars };
+          persistSession();
+        } else if (event.type === "paste-in" && event.chars > 0) {
+          extensionDeepSeen = true;
+          if (correlatesWithAiCopy(event.chars)) {
+            ledger = {
+              ...ledger,
+              aiTextIntoWork: [
+                ...ledger.aiTextIntoWork,
+                { chars: event.chars, at: new Date().toISOString() },
+              ],
+            };
+          }
           persistSession();
         }
         pushState();
@@ -347,10 +441,11 @@ ipcMain.handle(
         createdAt: new Date().toISOString(),
       },
       phases: args.phases,
-      evidence: toEvidence(ledger, summary),
+      evidence: toEvidence(ledger, summary, activeSensors()),
     };
     const keys = await getKeys();
     const token = await issueCertificate(manifest, keys);
+    recordStamp();
     const score = computeSealedScore(args.phases, manifest.evidence);
     return {
       ok: true as const,
@@ -363,6 +458,22 @@ ipcMain.handle(
     };
   },
 );
+
+ipcMain.handle("purge", () => {
+  // The user's right to be forgotten: all tracked behavior, gone now.
+  ledger = emptyLedger(new Date().toISOString());
+  lastAiCopy = null;
+  extensionDeepSeen = false;
+  for (const f of [sessionFile(), stampsFile()]) {
+    try {
+      rmSync(f);
+    } catch {
+      // Already absent.
+    }
+  }
+  updateTray();
+  return currentState();
+});
 
 ipcMain.handle("copy-text", (_evt, text: string) => {
   suppressNextClipboard = true;
@@ -377,6 +488,8 @@ ipcMain.handle("open-verify", (_evt, url: string) => shell.openExternal(url));
 app.whenReady().then(() => {
   if (process.platform === "darwin") app.dock?.hide();
   restoreSession();
+  runRetention();
+  setInterval(runRetention, 6 * 3600 * 1000);
   tray = new Tray(nativeImage.createEmpty());
   tray.setTitle("◐ —");
   tray.setToolTip("Provenance Companion — click to stamp");

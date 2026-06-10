@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { computeSealedScore, defaultPhases } from "../score";
 import type { Evidence } from "../types";
 
-function evidence(observed: number, unobserved: number): Evidence {
+function evidence(observed: number, unobserved: number, sensors: string[] = ["studio"]): Evidence {
   return {
     typedChars: 100,
     pastedChars: 0,
@@ -10,6 +10,7 @@ function evidence(observed: number, unobserved: number): Evidence {
     activeSeconds: observed,
     aiAssists: [],
     coverage: { startedAt: "2026-06-09T00:00:00Z", observedSeconds: observed, unobservedSeconds: unobserved },
+    sensors,
   };
 }
 
@@ -68,5 +69,30 @@ describe("computeSealedScore — coverage adjustment", () => {
     const a = computeSealedScore(defaultPhases(), evidence(500, 100)).human;
     const b = computeSealedScore(defaultPhases(), evidence(500, 400)).human;
     expect(b).toBeLessThan(a);
+  });
+
+  it("transparency caps the grade: standard observation tops out at B", () => {
+    // Perfect coverage, but companion-only (no deep sensor) → B, not A.
+    const s = computeSealedScore(defaultPhases(), evidence(600, 0, ["companion"]));
+    expect(s.grade).toBe("B");
+    expect(s.human).toBe(100); // the score itself is not punished — only the grade
+  });
+
+  it("companion + deep extension unlocks Grade A", () => {
+    const s = computeSealedScore(
+      defaultPhases(),
+      evidence(600, 0, ["companion", "extension", "extension.deep"]),
+    );
+    expect(s.grade).toBe("A");
+  });
+
+  it("no sensors means Grade C regardless of claimed coverage", () => {
+    const s = computeSealedScore(defaultPhases(), evidence(600, 0, []));
+    expect(s.grade).toBe("C");
+  });
+
+  it("the cap never upgrades: poor coverage stays B even with deep sensors", () => {
+    const s = computeSealedScore(defaultPhases(), evidence(300, 300, ["studio"]));
+    expect(s.grade).toBe("B");
   });
 });

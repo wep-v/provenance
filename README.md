@@ -34,9 +34,36 @@ doesn't produce a clean 100%-human stamp; it produces a degraded score and a
 visible gap. Each certificate carries an attestation grade, sealed and
 tamper-proof like everything else:
 
-- **Grade A** — ≥90% of the session observed (continuously witnessed)
-- **Grade B** — partially observed; gaps scored 50/50
-- **Grade C** — <30% observed, or declaration-only
+- **Grade A** — ≥90% observed **under full transparency** (Studio, or
+  companion + the extension's deep mode). Less transparency caps the grade:
+- **Grade B** — partially observed, or fully observed at the standard tier
+- **Grade C** — <30% observed, no sensors, or declaration-only
+
+Transparency is tiered and opt-in. The deeper the observation you grant, the
+stronger the certificate you can earn — and without full transparency the top
+grade is simply not available, by design.
+
+## Deep observation (opt-in) and what it sees
+
+Enabling **Deep observation** in the extension popup unlocks usage-nature
+signals — the difference between researching with AI and having it write:
+
+- **Prompt intent**, classified locally on the page (asking vs. generating vs.
+  refining) — the prompt text is discarded; only the category and size relay.
+- **Paste-ins to AI** (your draft going in = refinement use).
+- **Copy→paste correlation**: AI text copied out that reappears as a paste
+  into a creation tool is recorded as *AI text confirmed entering the work* —
+  the strongest drafting signal, and it can't be earned by time-on-site alone.
+
+## Privacy retention
+
+Behavioral detail (which app, which site, when) is auto-deleted once it has
+served its purpose: after the work it fed is sealed and an **adaptive horizon**
+passes (2× your longest observed project span, 14–180 days), detail is folded
+into anonymous totals. The cardinal rule: **nothing an unsealed work might
+still need is ever deleted** — months-long projects keep their evidence until
+sealed. "Erase all tracked data" in the companion panel deletes everything
+immediately.
 
 In the Studio, time spent away from the tab is unobserved. In the Companion,
 quitting the app mid-session comes back as recorded unobserved time on relaunch

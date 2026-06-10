@@ -72,9 +72,14 @@ export function analyzeCadence(gapsMs: number[], backspaces: number): TypingSumm
   };
 }
 
+/**
+ * Neutral descriptions: rhythm alone describes, it never accuses. Fast,
+ * fluent writers type steadily too — a transcription-shaped rhythm only
+ * warrants a warning when corroborated by an independent signal.
+ */
 export const TYPING_VERDICT_META: Record<TypingSummary["verdict"], string> = {
   composition: "Bursty rhythm with thinking pauses and corrections — consistent with live writing",
-  transcription: "Steady, pause-free, correction-free rhythm — resembles copying from another screen",
+  transcription: "Steady, pause-free, correction-free rhythm",
   mixed: "No clear rhythm signature",
   insufficient: "Too little typing to analyze",
 };
